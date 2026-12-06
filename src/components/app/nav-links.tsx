@@ -5,12 +5,25 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-export function NavLinks({ items }: { items: readonly { href: string; label: string }[] }) {
+type Items = readonly { href: string; label: string }[];
+
+/** Reads the URL, so it must render inside <Suspense> (see NavLinksFallback). */
+export function NavLinks({ items }: { items: Items }) {
   const pathname = usePathname();
+  return <NavList items={items} pathname={pathname} />;
+}
+
+/** Same links without active state, used while the URL-aware version streams in. */
+export function NavLinksFallback({ items }: { items: Items }) {
+  return <NavList items={items} pathname={null} />;
+}
+
+function NavList({ items, pathname }: { items: Items; pathname: string | null }) {
   return (
     <nav aria-label="App" className="flex items-center gap-1">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active =
+          pathname !== null && (pathname === item.href || pathname.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.href}

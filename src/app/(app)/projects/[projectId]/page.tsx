@@ -1,0 +1,148 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ArrowLeft, Lightbulb, ScanSearch, Upload } from "lucide-react";
+
+import { Container } from "@/components/layout/container";
+import { AssetGallery } from "@/components/projects/asset-gallery";
+import { EditDetailsDialog } from "@/components/projects/edit-details-dialog";
+import { FavouriteButton, ProjectMenu } from "@/components/projects/project-actions";
+import { ReferenceUploader } from "@/components/projects/reference-uploader";
+import { StatusBadge } from "@/components/projects/status-badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { requireOnboardedUser } from "@/lib/auth/session";
+import { MAX_ASSETS_PER_PROJECT } from "@/lib/projects/asset-service";
+import { getProject, listCollections } from "@/lib/projects/queries";
+import { routes } from "@/lib/routes";
+
+export const metadata: Metadata = { title: "Project" };
+
+async function ProjectContent({
+  params,
+}: {
+  params: PageProps<"/projects/[projectId]">["params"];
+}) {
+  const { projectId } = await params;
+  await requireOnboardedUser(routes.project(projectId));
+  const [data, collections] = await Promise.all([getProject(projectId), listCollections()]);
+  if (!data) notFound();
+  const { project, assets } = data;
+  const hasPrimary = assets.some((a) => a.kind === "primary");
+
+  return (
+    <>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={project.status} />
+            {project.collection && (
+              <span className="text-sm text-muted-foreground">{project.collection}</span>
+            )}
+            {project.archived_at && (
+              <span className="text-sm text-muted-foreground">· Archived</span>
+            )}
+          </div>
+          <h1 className="text-3xl font-semibold break-words">{project.title}</h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <EditDetailsDialog project={project} collections={collections} />
+          <FavouriteButton id={project.id} title={project.title} favourite={project.is_favourite} />
+          <ProjectMenu
+            id={project.id}
+            title={project.title}
+            archived={project.archived_at !== null}
+            afterDelete="projects"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-[1.7fr_1fr]">
+        <section aria-labelledby="refs-heading" className="grid gap-6">
+          <h2 id="refs-heading" className="sr-only">
+            Reference images
+          </h2>
+          <AssetGallery projectId={project.id} assets={assets} />
+          <ReferenceUploader
+            projectId={project.id}
+            hasPrimary={hasPrimary}
+            remainingSlots={MAX_ASSETS_PER_PROJECT - assets.length}
+          />
+        </section>
+
+        <aside className="grid content-start gap-5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Lightbulb className="size-4 text-brand-strong" /> What you want to recreate
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm">
+              {project.description ? (
+                <p className="leading-relaxed whitespace-pre-line">{project.description}</p>
+              ) : (
+                <p className="text-muted-foreground">
+                  No description yet. Use <strong>Edit details</strong> to say which parts of the
+                  design matter most — it helps the analysis focus on them.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                {hasPrimary ? (
+                  <ScanSearch className="size-4 text-brand-strong" />
+                ) : (
+                  <Upload className="size-4 text-brand-strong" />
+                )}
+                Next step
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              {hasPrimary ? (
+                <>
+                  <p>
+                    Your main reference is ready. Crop it to the part you want to learn, and add
+                    close-ups or other angles as extra references if you have them.
+                  </p>
+                  <p className="rounded-lg bg-muted px-3 py-2 text-foreground">
+                    AI design analysis is coming in the next release. Your images will be analysed
+                    from here.
+                  </p>
+                </>
+              ) : (
+                <p>Upload the design you want to recreate. It will become your main reference.</p>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+export default function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
+  return (
+    <Container className="py-10 sm:py-14">
+      <Link
+        href={routes.projects}
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> My projects
+      </Link>
+      <Suspense
+        fallback={
+          <div className="grid gap-8">
+            <Skeleton className="h-12 w-80" />
+            <Skeleton className="aspect-[4/3] max-w-3xl rounded-2xl" />
+          </div>
+        }
+      >
+        <ProjectContent params={params} />
+      </Suspense>
+    </Container>
+  );
+}

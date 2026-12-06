@@ -100,7 +100,14 @@ export type ProjectAssetRow = {
   height: number | null;
   sha256: string | null;
   position: number;
+  source_format: "jpeg" | "png" | "webp" | "svg" | "pdf";
+  original_path: string | null;
+  working_path: string | null;
+  thumbnail_path: string | null;
+  rotation: number;
+  crop: Json | null;
   created_at: Timestamp;
+  updated_at: Timestamp;
 };
 
 export type DesignAnalysisRow = {

@@ -36,19 +36,22 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | Tutorial workspace    | 9     | Subscription & billing      | 13    |
 | Usage limit & upgrade | 13    |                             |       |
 
-## Known gaps after Phase 2
+## Known gaps after Phase 3
 
-- No live Supabase project yet: auth has been tested with unit tests (mocked Supabase client) and
-  the schema with `npm run test:db` (real migrations on local PostgreSQL). A live sign-up → email
-  confirmation → onboarding run is still needed once credentials exist (see
+- **No live Supabase project yet.** Upload processing is tested end to end against in-memory
+  storage, and under a production build; the database rules with `npm run test:db`. The
+  browser → signed URL → Supabase Storage step and auth still need one live run (see
   `docs/SUPABASE_SETUP.md`).
-- The dashboard shows profile details and an empty projects state; uploads and projects arrive in
-  Phase 3.
-- `src/lib/supabase/database.types.ts` is hand-written to match the migrations. Regenerate with
-  `npm run db:types` once a project is linked.
-- Account deletion and data export are Phase 14. App-level rate limiting is Phase 14; Supabase Auth
-  applies its own rate limits to sign-in and email sending in the meantime.
+- Raw uploads that are never finalised (user closes the tab mid-upload) stay in
+  `<user>/<project>/incoming/` until a cleanup job runs. Scheduled cleanup is Phase 14.
+- The project page states that AI analysis is coming; the "Analyse" action arrives in Phase 5.
+- Resume tutorial and PDF export on project cards arrive with Phases 9 and 12.
+- My Projects lists up to 200 projects per view (no pagination yet).
+- Free/Pro limits on projects and uploads are enforced in Phase 13; today the only limit is
+  5 images per project.
+- `src/lib/supabase/database.types.ts` is hand-written; regenerate with `npm run db:types` once a
+  project is linked.
+- Account deletion, data export, app-level rate limiting and a Content-Security-Policy are Phase 14.
 - `/api/health` returns `503 misconfigured` in production builds until a live AI provider is
-  configured (or `AI_ALLOW_MOCK_IN_PRODUCTION=true` for a labelled preview deploy). This is intended.
-- shadcn/ui components were written by hand because the shadcn registry host is not reachable
-  from the development environment; `components.json` is in place so `npx shadcn add` works later.
+  configured (or `AI_ALLOW_MOCK_IN_PRODUCTION=true` for a labelled preview deploy). Intended.
+- shadcn/ui components are hand-written (registry host unreachable here); `components.json` is set.

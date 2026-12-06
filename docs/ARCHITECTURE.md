@@ -88,3 +88,29 @@ Short ADR-style records. Add a new entry rather than rewriting old ones.
 - AI-produced rows, tutor messages, usage records and subscriptions are inserted by trusted server
   code after entitlement checks, never directly by the browser.
 - `ai_training_consent` defaults to `false`; changing it records `consent_updated_at`.
+
+## ADR-010 Upload pipeline: direct-to-storage, then validate and normalise (Phase 3)
+
+1. `POST /api/projects/:id/uploads` checks ownership, size (≤15 MB), extension and the image limit
+   (5 per project), then returns a one-time signed upload URL for
+   `<user>/<project>/incoming/<uuid>`.
+2. The browser PUTs the file straight to private storage (progress shown). This avoids serverless
+   request-body limits (~4.5 MB on Vercel) for 15 MB files.
+3. `POST /api/projects/:id/assets` downloads the raw file and:
+   - detects the real type from **magic bytes** (name and MIME are ignored);
+   - JPG/PNG/WEBP: applies EXIF orientation, **strips all metadata** (GPS etc.), caps at 4096px,
+     refuses images over 60 MP (decompression bombs);
+   - SVG: refuses entity declarations (XXE), sanitises with DOMPurify (no scripts, event handlers,
+     foreignObject, external `href`/`url()`/`@import`), then rasterises with librsvg;
+   - PDF: renders page 1 with pdf.js (no fonts or resources fetched); password-protected PDFs get
+     a clear message;
+   - writes `source` (normalised full-res), `working.webp` (≤2048px, crop/rotation applied; used
+     for display and AI analysis), `thumb.webp`, and the sanitised SVG when relevant;
+   - **always deletes the raw upload**, whether processing succeeded or failed.
+4. Crop/rotate (`PATCH …/assets/:assetId`) re-derives `working` and `thumb` from `source`
+   server-side; the browser only sends a rectangle and a 0/90/180/270 rotation.
+
+The browser only ever receives short-lived signed URLs (1 hour), never storage paths. All
+state-changing API routes require a same-origin `Origin` header and a JSON content type (CSRF
+protection) and return friendly, non-leaking error messages. Upload logic depends on
+`ObjectStorage` and `AssetRepository` interfaces, so it is tested without Supabase.

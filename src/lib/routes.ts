@@ -9,6 +9,9 @@ export const routes = {
   onboarding: "/onboarding",
   dashboard: "/dashboard",
   settings: "/settings",
+  projects: "/projects",
+  projectNew: "/projects/new",
+  project: (id: string) => `/projects/${id}`,
 } as const;
 
 /** Areas that require a signed-in user. */

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
-import { NavLinks } from "@/components/app/nav-links";
+import { NavLinks, NavLinksFallback } from "@/components/app/nav-links";
 import { UserMenu } from "@/components/app/user-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, getProfile } from "@/lib/auth/session";
@@ -9,6 +9,7 @@ import { routes } from "@/lib/routes";
 
 const NAV = [
   { href: routes.dashboard, label: "Dashboard" },
+  { href: routes.projects, label: "Projects" },
   { href: routes.settings, label: "Settings" },
 ] as const;
 
@@ -27,7 +28,9 @@ export function AppHeader({ showNav = true }: { showNav?: boolean }) {
           <Logo href={routes.dashboard} />
           {showNav && (
             <div className="hidden sm:block">
-              <NavLinks items={NAV} />
+              <Suspense fallback={<NavLinksFallback items={NAV} />}>
+                <NavLinks items={NAV} />
+              </Suspense>
             </div>
           )}
         </div>
@@ -37,7 +40,9 @@ export function AppHeader({ showNav = true }: { showNav?: boolean }) {
       </div>
       {showNav && (
         <div className="border-t px-3 py-1.5 sm:hidden">
-          <NavLinks items={NAV} />
+          <Suspense fallback={<NavLinksFallback items={NAV} />}>
+            <NavLinks items={NAV} />
+          </Suspense>
         </div>
       )}
     </header>

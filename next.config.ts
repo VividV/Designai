@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Native / worker-based packages used by the upload pipeline run unbundled.
+  serverExternalPackages: ["sharp", "pdfjs-dist", "@napi-rs/canvas", "jsdom", "dompurify"],
   turbopack: {
     rules: {
       "*.css": {

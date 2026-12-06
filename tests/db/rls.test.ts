@@ -223,6 +223,65 @@ describe.skipIf(!url)("RLS and privileges", () => {
     expect(seen.rowCount).toBe(0);
   });
 
+  it("only the server can add or modify reference image records", async () => {
+    await expect(
+      asAlice(
+        `insert into public.project_assets (project_id, user_id, storage_path, mime_type, byte_size)
+         values ($1, $2, 'x/y.png', 'image/png', 10)`,
+        [aliceProject, alice],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    const svcInsert = await as(
+      "service_role",
+      null,
+      `insert into public.project_assets (project_id, user_id, storage_path, mime_type, byte_size, kind, source_format)
+       values ($1, $2, $3, 'image/png', 10, 'primary', 'svg') returning id`,
+      [aliceProject, alice, `${alice}/${aliceProject}/a/source.png`],
+    );
+    const assetId = svcInsert.rows[0].id as string;
+    await expect(
+      asAlice("update public.project_assets set kind = 'reference' where id = $1", [assetId]),
+    ).rejects.toThrow(/permission denied/);
+    const visible = await asAlice<{ source_format: string }>(
+      "select source_format from public.project_assets",
+    );
+    expect(visible.rows).toEqual([{ source_format: "svg" }]);
+    const hidden = await as("authenticated", bob, "select * from public.project_assets");
+    expect(hidden.rowCount).toBe(0);
+  });
+
+  it("allows only one primary reference per project and valid rotations", async () => {
+    const insert = (kind: string, rotation = 0) =>
+      as(
+        "service_role",
+        null,
+        `insert into public.project_assets (project_id, user_id, storage_path, mime_type, byte_size, kind, rotation)
+         values ($1, $2, $3, 'image/png', 10, $4, $5)`,
+        [
+          aliceProject,
+          alice,
+          `${alice}/${aliceProject}/${randomUUID()}/source.png`,
+          kind,
+          rotation,
+        ],
+      );
+    await expect(insert("primary")).rejects.toThrow(/unique/);
+    await expect(insert("reference", 45)).rejects.toThrow(/check constraint/);
+    await expect(insert("reference", 90)).resolves.toBeTruthy();
+  });
+
+  it("refuses an asset attached to another user's project, even from the server", async () => {
+    await expect(
+      as(
+        "service_role",
+        null,
+        `insert into public.project_assets (project_id, user_id, storage_path, mime_type, byte_size)
+         values ($1, $2, 'z.png', 'image/png', 10)`,
+        [bobProject, alice],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
   it("deleting a project cascades to its tutorials and steps", async () => {
     await asAlice("delete from public.projects where id = $1", [aliceProject]);
     const steps = await as(

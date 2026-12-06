@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CircleCheck, Images, Laptop, PenTool, Sparkles } from "lucide-react";
+import { CircleCheck, Images, Laptop, PenTool, Plus, Sparkles } from "lucide-react";
 
 import { Container } from "@/components/layout/container";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { ProjectCard } from "@/components/projects/project-card";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireOnboardedUser } from "@/lib/auth/session";
 import { illustratorVersionLabel } from "@/lib/illustrator/versions";
+import { getDashboardSummary } from "@/lib/projects/queries";
 import { routes } from "@/lib/routes";
 import { OPERATING_SYSTEMS, SKILL_LEVELS } from "@/lib/validation/profile";
 
@@ -24,6 +26,7 @@ async function Dashboard({
     requireOnboardedUser(routes.dashboard),
     searchParams,
   ]);
+  const summary = await getDashboardSummary();
   const firstName = profile.display_name?.split(/\s+/)[0];
   const skill = SKILL_LEVELS.find((s) => s.value === profile.skill_level)?.label;
   const os = OPERATING_SYSTEMS.find((o) => o.value === profile.operating_system)?.label;
@@ -41,27 +44,58 @@ async function Dashboard({
         <h1 className="font-display text-4xl sm:text-5xl">
           {firstName ? `Welcome, ${firstName}` : "Welcome"}
         </h1>
-        <p className="text-muted-foreground">Here’s where your projects and progress will live.</p>
+        <p className="text-muted-foreground">Pick up where you left off, or start something new.</p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Projects" value={summary.counts.total} />
+        <Stat label="In progress" value={summary.counts.inProgress} />
+        <Stat label="Completed" value={summary.counts.completed} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <Card className="bg-artboard">
-          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
-            <span className="flex size-12 items-center justify-center rounded-2xl border bg-card shadow-soft">
-              <Images className="size-5 text-brand-strong" />
-            </span>
-            <div className="space-y-1.5">
-              <h2 className="font-semibold">No projects yet</h2>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                Design uploads are being added in the next release. Once available, you’ll start a
-                project here by uploading a design you’d like to recreate.
-              </p>
+        <section aria-labelledby="recent-heading" className="grid content-start gap-4">
+          <div className="flex items-center justify-between">
+            <h2 id="recent-heading" className="text-lg font-semibold">
+              Recent projects
+            </h2>
+            {summary.recent.length > 0 && (
+              <Link
+                href={routes.projects}
+                className="text-sm font-medium underline-offset-4 hover:underline"
+              >
+                View all
+              </Link>
+            )}
+          </div>
+          {summary.recent.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {summary.recent.slice(0, 4).map((p) => (
+                <ProjectCard key={p.id} project={p} />
+              ))}
             </div>
-            <Badge variant="outline" className="bg-card">
-              Coming next: upload & projects
-            </Badge>
-          </CardContent>
-        </Card>
+          ) : (
+            <Card className="bg-artboard">
+              <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+                <span className="flex size-12 items-center justify-center rounded-2xl border bg-card shadow-soft">
+                  <Images className="size-5 text-brand-strong" />
+                </span>
+                <div className="space-y-1.5">
+                  <h3 className="font-semibold">Start your first project</h3>
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    Upload a design you admire — a logo, a flower, a pattern — and learn how to
+                    recreate it step by step.
+                  </p>
+                </div>
+                <Button asChild>
+                  <Link href={routes.projectNew}>
+                    <Plus /> New project
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </section>
 
         <Card>
           <CardHeader>
@@ -85,6 +119,15 @@ async function Dashboard({
           </CardContent>
         </Card>
       </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border bg-card px-5 py-4 shadow-soft">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
