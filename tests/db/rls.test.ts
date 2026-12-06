@@ -1,0 +1,236 @@
+// @vitest-environment node
+/**
+ * Database security tests: run the real migrations against PostgreSQL and
+ * verify Row Level Security, column privileges and ownership constraints.
+ * Run with `npm run test:db` (skipped when TEST_DATABASE_URL is unset).
+ */
+import { randomUUID } from "node:crypto";
+
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const url = process.env.TEST_DATABASE_URL;
+
+type Role = "anon" | "authenticated" | "service_role";
+
+describe.skipIf(!url)("RLS and privileges", () => {
+  const db = new Client({ connectionString: url });
+  const alice = randomUUID();
+  const bob = randomUUID();
+  let aliceProject: string;
+  let bobProject: string;
+  let bobTutorial: string;
+  let aliceTutorial: string;
+  let aliceAnalysis: string;
+
+  /** Run a query as a Supabase role, optionally as a specific user. */
+  async function as<T extends Record<string, unknown> = Record<string, unknown>>(
+    role: Role,
+    userId: string | null,
+    sql: string,
+    params: unknown[] = [],
+  ) {
+    await db.query("begin");
+    try {
+      await db.query(`set local role ${role}`);
+      await db.query("select set_config('request.jwt.claim.sub', $1, true)", [userId ?? ""]);
+      const res = await db.query<T>(sql, params);
+      await db.query("commit");
+      return res;
+    } catch (error) {
+      await db.query("rollback");
+      throw error;
+    }
+  }
+
+  const asAlice = <T extends Record<string, unknown>>(sql: string, params?: unknown[]) =>
+    as<T>("authenticated", alice, sql, params);
+
+  beforeAll(async () => {
+    await db.connect();
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data) values
+        ($1, 'alice@example.test', '{"display_name":"Alice"}'),
+        ($2, 'bob@example.test', '{}')`,
+      [alice, bob],
+    );
+    // Seed server-owned rows as the service role (as the AI jobs will).
+    const svc = (sql: string, params: unknown[]) => as("service_role", null, sql, params);
+    aliceProject = (
+      await svc(
+        `insert into public.projects (user_id, title) values ($1, 'Alice flower') returning id`,
+        [alice],
+      )
+    ).rows[0].id as string;
+    bobProject = (
+      await svc(
+        `insert into public.projects (user_id, title) values ($1, 'Bob logo') returning id`,
+        [bob],
+      )
+    ).rows[0].id as string;
+    aliceAnalysis = (
+      await svc(
+        `insert into public.design_analyses (project_id, user_id, status, result)
+         values ($1, $2, 'succeeded', '{"category":"flower"}') returning id`,
+        [aliceProject, alice],
+      )
+    ).rows[0].id as string;
+    aliceTutorial = (
+      await svc(
+        `insert into public.tutorials (project_id, user_id, analysis_id, status, title)
+         values ($1, $2, $3, 'succeeded', 'Flower') returning id`,
+        [aliceProject, alice, aliceAnalysis],
+      )
+    ).rows[0].id as string;
+    bobTutorial = (
+      await svc(
+        `insert into public.tutorials (project_id, user_id, status, title)
+         values ($1, $2, 'succeeded', 'Logo') returning id`,
+        [bobProject, bob],
+      )
+    ).rows[0].id as string;
+    await svc(
+      `insert into public.tutorial_steps (tutorial_id, user_id, step_number, title, objective, tool_name, content)
+       values ($1, $2, 1, 'Draw', 'Draw a petal', 'Ellipse Tool', '{}')`,
+      [aliceTutorial, alice],
+    );
+  });
+
+  afterAll(async () => {
+    await db.end();
+  });
+
+  it("provisions a profile and a free subscription for every new user", async () => {
+    const profile = await asAlice<{ display_name: string }>(
+      "select display_name from public.profiles",
+    );
+    expect(profile.rows).toEqual([{ display_name: "Alice" }]);
+    const sub = await asAlice<{ plan: string; status: string }>(
+      "select plan, status from public.subscriptions",
+    );
+    expect(sub.rows).toEqual([{ plan: "free", status: "active" }]);
+  });
+
+  it("only returns the current user's projects", async () => {
+    const res = await asAlice<{ id: string }>("select id from public.projects");
+    expect(res.rows.map((r) => r.id)).toEqual([aliceProject]);
+  });
+
+  it("lets a user create a project owned by themselves", async () => {
+    const res = await asAlice<{ user_id: string }>(
+      "insert into public.projects (title) values ('New') returning user_id",
+    );
+    expect(res.rows[0].user_id).toBe(alice);
+  });
+
+  it("refuses to create a project for another user", async () => {
+    await expect(
+      asAlice("insert into public.projects (title, user_id) values ('x', $1)", [bob]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("refuses edits to server-owned columns", async () => {
+    await expect(
+      asAlice("update public.projects set status = 'completed' where id = $1", [aliceProject]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      asAlice("update public.design_analyses set result = '{}' where id = $1", [aliceAnalysis]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("allows correcting your own analysis", async () => {
+    const res = await asAlice(
+      'update public.design_analyses set user_corrections = \'{"category":"botanical"}\' where id = $1',
+      [aliceAnalysis],
+    );
+    expect(res.rowCount).toBe(1);
+  });
+
+  it("silently affects zero rows when touching another user's data", async () => {
+    const upd = await asAlice("update public.projects set title = 'pwned' where id = $1", [
+      bobProject,
+    ]);
+    expect(upd.rowCount).toBe(0);
+    const del = await asAlice("delete from public.projects where id = $1", [bobProject]);
+    expect(del.rowCount).toBe(0);
+    const tut = await asAlice("select * from public.tutorials where id = $1", [bobTutorial]);
+    expect(tut.rowCount).toBe(0);
+  });
+
+  it("cannot attach progress to another user's tutorial", async () => {
+    await expect(
+      asAlice("insert into public.user_progress (tutorial_id) values ($1)", [bobTutorial]),
+    ).rejects.toThrow(/foreign key|violates/);
+    const own = await asAlice("insert into public.user_progress (tutorial_id) values ($1)", [
+      aliceTutorial,
+    ]);
+    expect(own.rowCount).toBe(1);
+  });
+
+  it("cannot write billing, usage, AI output or tutor messages directly", async () => {
+    await expect(
+      asAlice("insert into public.usage_records (user_id, kind) values ($1, 'tutor_message')", [
+        alice,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asAlice("update public.subscriptions set plan = 'pro'")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      asAlice("insert into public.tutorials (project_id, user_id) values ($1, $2)", [
+        aliceProject,
+        alice,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      asAlice(
+        "insert into public.tutor_messages (conversation_id, user_id, role, content) values ($1, $2, 'assistant', 'x')",
+        [randomUUID(), alice],
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("only lets users update their own profile's editable fields", async () => {
+    const own = await asAlice("update public.profiles set skill_level = 'beginner' where id = $1", [
+      alice,
+    ]);
+    expect(own.rowCount).toBe(1);
+    const other = await asAlice("update public.profiles set display_name = 'x' where id = $1", [
+      bob,
+    ]);
+    expect(other.rowCount).toBe(0);
+  });
+
+  it("blocks anonymous access to private data but allows the tool knowledge base", async () => {
+    await expect(as("anon", null, "select * from public.projects")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(as("anon", null, "select * from public.illustrator_tools")).resolves.toBeTruthy();
+  });
+
+  it("confines storage access to the user's own folder", async () => {
+    const ok = await asAlice(
+      "insert into storage.objects (bucket_id, name) values ('design-uploads', $1)",
+      [`${alice}/${aliceProject}/ref.png`],
+    );
+    expect(ok.rowCount).toBe(1);
+    await expect(
+      asAlice("insert into storage.objects (bucket_id, name) values ('design-uploads', $1)", [
+        `${bob}/${bobProject}/evil.png`,
+      ]),
+    ).rejects.toThrow(/row-level security/);
+    const seen = await as("authenticated", bob, "select * from storage.objects");
+    expect(seen.rowCount).toBe(0);
+  });
+
+  it("deleting a project cascades to its tutorials and steps", async () => {
+    await asAlice("delete from public.projects where id = $1", [aliceProject]);
+    const steps = await as(
+      "service_role",
+      null,
+      "select count(*)::int as n from public.tutorial_steps where tutorial_id = $1",
+      [aliceTutorial],
+    );
+    expect(steps.rows[0].n).toBe(0);
+  });
+});

@@ -16,9 +16,4 @@ export const siteConfig = {
   },
 } as const;
 
-export const routes = {
-  home: "/",
-  login: "/login",
-  register: "/register",
-  dashboard: "/dashboard",
-} as const;
+export { routes } from "@/lib/routes";

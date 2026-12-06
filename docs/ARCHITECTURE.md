@@ -60,3 +60,31 @@ Short ADR-style records. Add a new entry rather than rewriting old ones.
 - Plan codes come from env; prices are fetched from Paystack, never hardcoded.
 - Webhooks verified with HMAC-SHA512 of the raw body using the secret key; entitlements enforced
   server-side from the `subscriptions` table.
+
+## ADR-008 Auth flow under Cache Components (Phase 2)
+
+- `src/proxy.ts` → `lib/supabase/proxy.ts` refreshes the Supabase session on every request
+  (`getClaims()`, which verifies the JWT) and does optimistic redirects: signed-out users are sent
+  from protected prefixes (`lib/routes.ts`) to `/login?next=…`; signed-in users skip `/login` and
+  `/register`.
+- The proxy is only the first gate. `lib/auth/session.ts` is the data access layer: every protected
+  page and server action calls `requireUser()` / `requireOnboardedUser()` itself.
+- With Cache Components, anything reading cookies or `searchParams` sits inside `<Suspense>`, so
+  page shells stay static and the user-specific parts stream in.
+- Post-login redirects go through `safeNextPath()` (same-origin relative paths only).
+- Sign-up and password reset return the same response whether or not an email is registered, so
+  accounts can't be discovered through these forms.
+- Email links land on `/auth/confirm`, which supports both the `token_hash` and PKCE `code` flows.
+
+## ADR-009 Data ownership enforced in the schema (Phase 2)
+
+- Every user-owned table has `user_id`. Child tables reference parents with composite foreign keys
+  `(parent_id, user_id) → parent(id, user_id)`, so a row can never point at another user's parent,
+  even from service-role code.
+- RLS restricts reads to `user_id = auth.uid()`. Default Supabase grants are revoked and replaced
+  with column-level grants: users can edit only fields they author (profile fields, project title,
+  analysis corrections, progress). Server-owned columns (`status`, `is_mock`, AI results, billing,
+  usage) are written only by the service role.
+- AI-produced rows, tutor messages, usage records and subscriptions are inserted by trusted server
+  code after entitlement checks, never directly by the browser.
+- `ai_training_consent` defaults to `false`; changing it records `consent_updated_at`.

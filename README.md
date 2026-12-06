@@ -30,6 +30,7 @@ npm run dev                  # http://localhost:3000
 - [Roadmap](docs/ROADMAP.md): 14 phases and current status
 - [Architecture decisions](docs/ARCHITECTURE.md)
 - [Design system](docs/DESIGN_SYSTEM.md)
+- [Supabase setup](docs/SUPABASE_SETUP.md)
 
 ## Stack
 
