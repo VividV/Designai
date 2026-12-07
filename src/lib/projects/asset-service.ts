@@ -74,10 +74,12 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
   /** Images can't change while the analysis is reading them. */
   async function requireEditableProject(userId: string, projectId: string) {
     const project = await requireProject(userId, projectId);
-    if (project.status === "analysing") {
+    if (project.status === "analysing" || project.status === "generating") {
       throw new UploadError(
         "busy",
-        "Your design is being analysed. Please wait for it to finish before changing images.",
+        project.status === "analysing"
+          ? "Your design is being analysed. Please wait for it to finish before changing images."
+          : "Your build plan is being made. Please wait for it to finish before changing images.",
         409,
       );
     }

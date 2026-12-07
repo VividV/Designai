@@ -14,6 +14,7 @@ export type ProjectStatus =
   | "uploaded"
   | "analysing"
   | "analysed"
+  | "planned"
   | "generating"
   | "ready"
   | "in_progress"
@@ -25,7 +26,11 @@ export type MessageRole = "user" | "assistant";
 export type PlanTier = "free" | "pro";
 export type SubscriptionStatus = "active" | "non_renewing" | "attention" | "cancelled" | "expired";
 export type UsageKind =
-  "design_analysis" | "tutorial_generation" | "tutor_message" | "screenshot_feedback";
+  | "design_analysis"
+  | "construction_plan"
+  | "tutorial_generation"
+  | "tutor_message"
+  | "screenshot_feedback";
 
 /** Build Insert/Update shapes: `Req` keys required on insert, rest optional. */
 type Table<Row, Req extends keyof Row> = {
@@ -139,11 +144,33 @@ export type DesignAnalysisRow = {
   updated_at: Timestamp;
 };
 
+export type ConstructionPlanRow = {
+  id: Uuid;
+  project_id: Uuid;
+  user_id: Uuid;
+  analysis_id: Uuid;
+  analysis_fingerprint: string;
+  version: number;
+  status: GenerationStatus;
+  provider: string | null;
+  model: string | null;
+  is_mock: boolean;
+  schema_version: number;
+  result: Json | null;
+  error_message: string | null;
+  attempts: number;
+  started_at: Timestamp | null;
+  completed_at: Timestamp | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+};
+
 export type TutorialRow = {
   id: Uuid;
   project_id: Uuid;
   user_id: Uuid;
   analysis_id: Uuid | null;
+  plan_id: Uuid | null;
   status: GenerationStatus;
   title: string | null;
   summary: string | null;
@@ -276,6 +303,10 @@ export type Database = {
         "project_id" | "user_id" | "storage_path" | "mime_type" | "byte_size"
       >;
       design_analyses: Table<DesignAnalysisRow, "project_id" | "user_id">;
+      construction_plans: Table<
+        ConstructionPlanRow,
+        "project_id" | "user_id" | "analysis_id" | "analysis_fingerprint"
+      >;
       tutorials: Table<TutorialRow, "project_id" | "user_id">;
       tutorial_steps: Table<
         TutorialStepRow,

@@ -208,7 +208,8 @@ export const designAnalysisSchema = z.object({
         description: text(500),
         kind: z.enum(COMPONENT_KINDS),
         geometry: z.enum(GEOMETRIES),
-        box: normBox,
+        /** Null for parts the learner added on the review screen. */
+        box: normBox.nullable(),
         layer: z.number().int().min(1),
         count: z.number().int().min(1).max(500),
         symmetry: z.enum(SYMMETRIES),
@@ -219,6 +220,9 @@ export const designAnalysisSchema = z.object({
         parentId: text(20).nullable(),
         confidence: z.number().min(0).max(1),
         uncertainty: text(300).nullable(),
+        /** Added or changed by the learner on the review screen. */
+        userAdded: z.boolean().optional(),
+        userEdited: z.boolean().optional(),
       }),
     )
     .min(1)

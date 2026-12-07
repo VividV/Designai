@@ -15,40 +15,9 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import {
-  confidenceLevel,
-  type AnalysisComponent,
-  type DesignAnalysis,
-} from "@/lib/analysis/schema";
+import { DESIGN_TYPE_LABEL, GEOMETRY_LABEL } from "@/lib/analysis/labels";
+import { confidenceLevel, type DesignAnalysis } from "@/lib/analysis/schema";
 import { cn } from "@/lib/utils";
-
-const DESIGN_TYPE_LABEL: Record<DesignAnalysis["designType"], string> = {
-  logo: "Logo",
-  icon: "Icon",
-  illustration: "Illustration",
-  pattern: "Pattern",
-  typography: "Lettering",
-  poster: "Poster",
-  badge: "Badge",
-  character: "Character",
-  social_graphic: "Social graphic",
-  packaging: "Packaging",
-  other: "Design",
-};
-
-const GEOMETRY_LABEL: Record<AnalysisComponent["geometry"], string> = {
-  rectangle: "Rectangle",
-  rounded_rectangle: "Rounded rectangle",
-  ellipse: "Circle / ellipse",
-  polygon: "Polygon",
-  star: "Star",
-  line: "Line",
-  freeform_curve: "Curved path",
-  freeform_angular: "Angular path",
-  compound: "Combined shape",
-  text: "Text",
-  mixed: "Mixed",
-};
 
 const CONFIDENCE_BADGE = {
   high: { label: "Confident", variant: "success" },
@@ -172,24 +141,26 @@ export function AnalysisResult({
                   alt="Your main reference"
                   className="absolute inset-0 size-full object-contain"
                 />
-                {components.map((c) => (
-                  <span
-                    key={c.id}
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none absolute rounded-sm border-2 transition-opacity",
-                      selected === c.id
-                        ? "border-brand bg-brand/15 opacity-100"
-                        : "border-brand/60 opacity-0",
-                    )}
-                    style={{
-                      left: `${c.box.x * 100}%`,
-                      top: `${c.box.y * 100}%`,
-                      width: `${c.box.width * 100}%`,
-                      height: `${c.box.height * 100}%`,
-                    }}
-                  />
-                ))}
+                {components.map((c) =>
+                  c.box ? (
+                    <span
+                      key={c.id}
+                      aria-hidden="true"
+                      className={cn(
+                        "pointer-events-none absolute rounded-sm border-2 transition-opacity",
+                        selected === c.id
+                          ? "border-brand bg-brand/15 opacity-100"
+                          : "border-brand/60 opacity-0",
+                      )}
+                      style={{
+                        left: `${c.box.x * 100}%`,
+                        top: `${c.box.y * 100}%`,
+                        width: `${c.box.width * 100}%`,
+                        height: `${c.box.height * 100}%`,
+                      }}
+                    />
+                  ) : null,
+                )}
               </div>
             </div>
           )}

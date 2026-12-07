@@ -198,6 +198,10 @@ describe("asset service", () => {
       service.deleteAsset({ userId: alice, projectId, assetId: row.id }),
     ).rejects.toMatchObject(busy);
     expect(deps.assets).toHaveLength(1);
+    deps.projects.get(projectId)!.status = "generating";
+    await expect(
+      service.deleteAsset({ userId: alice, projectId, assetId: row.id }),
+    ).rejects.toMatchObject({ code: "busy", message: /build plan/ });
   });
 
   it("returns signed URLs and never storage paths to the browser", async () => {

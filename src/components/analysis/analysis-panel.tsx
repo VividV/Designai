@@ -1,42 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, RefreshCw, ScanSearch, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, RefreshCw, ScanSearch, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { AnalysisResult } from "@/components/analysis/analysis-result";
 import { MockNotice } from "@/components/analysis/mock-notice";
+import {
+  formatElapsed,
+  isActiveJob,
+  requestJson,
+  useElapsedSeconds,
+} from "@/components/jobs/job-client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { AnalysisDTO } from "@/lib/analysis/types";
+import { routes } from "@/lib/routes";
 
 const POLL_MS = 2500;
-const isActive = (a: AnalysisDTO | null) => a?.status === "queued" || a?.status === "running";
-
-async function requestJson(url: string, init?: RequestInit) {
-  const res = await fetch(url, {
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    cache: "no-store",
-  });
-  const body = (await res.json().catch(() => null)) as {
-    analysis?: AnalysisDTO | null;
-    error?: { message: string };
-  } | null;
-  if (!res.ok) throw new Error(body?.error?.message ?? "Something went wrong. Please try again.");
-  return body?.analysis ?? null;
-}
-
-function useElapsedSeconds(since: string | null, active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [active]);
-  return since ? Math.max(0, Math.round((now - new Date(since).getTime()) / 1000)) : 0;
-}
+const isActive = (a: AnalysisDTO | null) => isActiveJob(a);
+const requestAnalysis = async (url: string, init?: RequestInit) =>
+  (await requestJson<{ analysis: AnalysisDTO | null }>(url, init)).analysis ?? null;
 
 export function AnalysisPanel({
   projectId,
@@ -63,7 +49,7 @@ export function AnalysisPanel({
     let cancelled = false;
     const id = setInterval(async () => {
       try {
-        const next = await requestJson(endpoint);
+        const next = await requestAnalysis(endpoint);
         if (!cancelled) setAnalysis(next);
       } catch {
         // Transient network error: keep polling.
@@ -84,7 +70,7 @@ export function AnalysisPanel({
   const start = useCallback(async () => {
     setStarting(true);
     try {
-      setAnalysis(await requestJson(endpoint, { method: "POST", body: "{}" }));
+      setAnalysis(await requestAnalysis(endpoint, { method: "POST", body: "{}" }));
     } catch (error) {
       toast.error((error as Error).message);
     } finally {
@@ -148,7 +134,7 @@ export function AnalysisPanel({
           </p>
         </div>
         <p className="font-mono text-xs text-muted-foreground" aria-hidden="true">
-          {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+          {formatElapsed(elapsed)}
         </p>
       </div>
     );
@@ -194,13 +180,20 @@ export function AnalysisPanel({
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3 border-t pt-6">
+        {analysis.result && !analysis.outdated && (
+          <Button asChild>
+            <Link href={routes.projectReview(projectId)}>
+              Check and confirm <ArrowRight />
+            </Link>
+          </Button>
+        )}
         <Button variant="outline" onClick={start} disabled={starting}>
           {starting ? <Loader2 className="animate-spin" /> : <RefreshCw />} Re-analyse
         </Button>
-        <p className="text-xs text-muted-foreground">
+        <p className="basis-full text-xs text-muted-foreground">
           Analysis {analysis.version}
-          {analysis.isMock ? " · mock data" : ""}. Next you’ll confirm or correct it before your
-          tutorial is planned.
+          {analysis.isMock ? " · mock data" : ""}. Next, check the parts and colours, fix anything
+          that’s wrong, and we’ll plan how to build it.
         </p>
       </div>
     </div>

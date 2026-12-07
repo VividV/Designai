@@ -9,6 +9,7 @@ const { assertSameOrigin, handle, HttpError, readJson, requireApiUser } =
 const { UploadError } = await import("@/lib/uploads/errors");
 const { NotFoundError } = await import("@/lib/projects/asset-service");
 const { AnalysisError } = await import("@/lib/analysis/service");
+const { PlanningError } = await import("@/lib/planning/service");
 
 const req = (headers: Record<string, string>, body?: string) =>
   new Request("http://localhost:3000/api/x", { method: "POST", headers, body });
@@ -59,6 +60,9 @@ describe("handle", () => {
     const res = await run(new AnalysisError("limit_reached", "Daily limit reached", 429));
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ error: { code: "limit_reached" } });
+    const busy = await run(new PlanningError("busy", "Plan running", 409));
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({ error: { code: "busy", message: "Plan running" } });
   });
 
   it("hides internal error details", async () => {

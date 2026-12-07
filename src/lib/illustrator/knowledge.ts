@@ -81,6 +81,8 @@ const CONTAINS_CANDIDATES = [...ALIAS_INDEX.keys()]
   .sort((a, b) => b.length - a.length);
 
 function exact(fragment: string): IllustratorTool | null {
+  const bySlug = BY_SLUG.get(fragment.trim().toLowerCase());
+  if (bySlug) return bySlug;
   const key = normaliseToolName(fragment);
   if (!key) return null;
   const slug = ALIAS_INDEX.get(key) ?? ALIAS_INDEX.get(key.replace(SUFFIXES, ""));

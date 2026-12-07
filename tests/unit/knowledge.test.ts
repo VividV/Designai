@@ -94,6 +94,10 @@ describe("resolveTool", () => {
     expect(resolveTool(input)?.slug).toBe(slug);
   });
 
+  it("resolves every catalogue slug to itself (plans name tools by slug)", () => {
+    for (const tool of listTools()) expect(resolveTool(tool.slug)?.slug).toBe(tool.slug);
+  });
+
   it.each(["", "Photoshop magic", "Content-Aware Fill", "x".repeat(300)])(
     "returns null for %j",
     (input) => {

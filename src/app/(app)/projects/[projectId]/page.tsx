@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Lightbulb, ScanSearch, Upload } from "lucide-react";
+import { ArrowLeft, ClipboardList, Lightbulb, ScanSearch, Upload } from "lucide-react";
 
 import { Container } from "@/components/layout/container";
 import { AssetGallery } from "@/components/projects/asset-gallery";
@@ -124,12 +124,41 @@ async function ProjectContent({
                     </Link>
                   </Button>
                 </>
+              ) : project.status === "analysed" ? (
+                <>
+                  <p>
+                    Your design has been analysed. Check what was found, fix anything that’s wrong,
+                    and we’ll plan how to build it.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <Link href={routes.projectReview(project.id)}>Check and confirm</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={routes.projectAnalysis(project.id)}>View analysis</Link>
+                    </Button>
+                  </div>
+                </>
+              ) : project.status === "generating" ? (
+                <>
+                  <p>Your build plan is being made. This usually takes a minute or two.</p>
+                  <Button asChild size="sm">
+                    <Link href={routes.projectPlan(project.id)}>View progress</Link>
+                  </Button>
+                </>
               ) : (
                 <>
-                  <p>Your design has been analysed. Review what was found.</p>
-                  <Button asChild size="sm">
-                    <Link href={routes.projectAnalysis(project.id)}>Review analysis</Link>
-                  </Button>
+                  <p>Your build plan is ready: the tools you’ll use and the order to build in.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <Link href={routes.projectPlan(project.id)}>
+                        <ClipboardList /> View build plan
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={routes.projectReview(project.id)}>Edit analysis</Link>
+                    </Button>
+                  </div>
                 </>
               )}
             </CardContent>

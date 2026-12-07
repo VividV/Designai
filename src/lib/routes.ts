@@ -13,6 +13,8 @@ export const routes = {
   projectNew: "/projects/new",
   project: (id: string) => `/projects/${id}`,
   projectAnalysis: (id: string) => `/projects/${id}/analysis`,
+  projectReview: (id: string) => `/projects/${id}/review`,
+  projectPlan: (id: string) => `/projects/${id}/plan`,
   library: "/library",
   libraryTool: (slug: string) => `/library/${slug}`,
 } as const;

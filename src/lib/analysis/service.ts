@@ -188,7 +188,14 @@ export function createAnalysisService(deps: {
       analysis: AnalysisDTO;
       started: boolean;
     }> {
-      await requireProject(input.userId, input.projectId);
+      const project = await requireProject(input.userId, input.projectId);
+      if (project.status === "generating") {
+        throw new AnalysisError(
+          "conflict",
+          "Your build plan is being made. You can re-analyse when it’s done.",
+          409,
+        );
+      }
       const primary = await repo.getPrimaryAsset(input.userId, input.projectId);
       if (!primary?.working_path) {
         throw new AnalysisError("no_reference", "Upload a main reference image first.", 409);

@@ -10,6 +10,7 @@ const VARIANT: Record<
   uploaded: "info",
   analysing: "brand",
   analysed: "warning",
+  planned: "info",
   generating: "brand",
   ready: "info",
   in_progress: "brand",

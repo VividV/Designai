@@ -174,3 +174,42 @@ Analysis runs as a row in `design_analyses`, not inside a long request the brows
 - **Cost tracking.** Every call, including failed ones, records tokens and an estimated USD
   cost in `usage_records` (`design_analysis`), per model actually served (fallbacks included).
   Prices live in `src/lib/ai/pricing.ts`; unknown models record a null cost.
+
+## ADR-013 Learner review and construction planning (Phase 6)
+
+- **Review is stored next to the AI's output, never over it.** `design_analyses.result` stays
+  exactly as the AI produced it. The learner's version is stored in `user_corrections` as
+  `{ schemaVersion, analysis, notes, editedAt }`. Later stages use `effectiveAnalysis()`: the
+  learner's version if there is one. The review screen sends only editable fields (names,
+  shapes, counts, colours, text, notes, added or removed parts); boxes, layers and confidence
+  are copied from the stored analysis by `applyReview`, so the browser can't change them.
+  Because the `user_corrections` column is user-writable (ADR-009), it is re-validated with
+  zod on every read and ignored if invalid. Parts the learner adds have `box: null` and
+  `userAdded: true`; edited parts get `userEdited: true` and confidence 1.
+- **Confirming starts a plan.** `POST /plan` saves the review, sets `confirmed_at` and queues a
+  `construction_plans` job, using the same lifecycle as analysis (one active job per project
+  through a partial unique index, atomic claim, `after()` runner, 10-minute stale expiry,
+  5 per project per day, project status `generating` → `planned`). Images and the analysis are
+  locked while a plan runs; editing the review afterwards clears the confirmation and returns
+  the project to `analysed`.
+- **Outdated detection by content.** A plan stores `analysis_fingerprint` = analysis id plus a
+  hash of the review's content (keys sorted, because `jsonb` reorders them). A plan is shown
+  as outdated when the current fingerprint differs. A job whose review changed while queued
+  fails rather than planning from stale data.
+- **Tools come from the knowledge base, checked twice.** The tool catalogue is part of the
+  static system prompt, and the model names tools by slug. `buildPlan` resolves every tool with
+  `resolveTool`, rejects unknown tools and tools missing from the learner's Illustrator version,
+  drops invalid alternatives and unknown part ids, enforces size limits (12 stages, 10
+  operations per stage, 60 in total) and warns about parts no step builds. Rejected plans are
+  retried once, with the validator's problems sent back to the model; a second rejection fails
+  the job with a learner-facing message. (Building this exposed that `resolveTool` couldn't
+  match hyphenated slugs such as `shape-builder`; slugs now resolve directly.)
+- **Shared Claude call.** `src/lib/ai/anthropic.ts` holds the streamed structured-output
+  request, usage accounting (fallbacks included) and error mapping. Each feature supplies its
+  own learner-facing wording.
+- **Mock planner.** Without an AI key, a fixed-rule planner (one standard tool per shape type,
+  back to front) produces plans labelled "[Mock — not AI]", stored with `is_mock`, recorded at
+  zero cost, shown under a "Mock plan" banner, and passed through the same validator.
+- **Tool details for the learner** (name, shortcut for their OS, version availability, library
+  link) are computed on the server from the profile and passed to the plan view as a small map,
+  so the browser doesn't load the knowledge base.

@@ -348,6 +348,68 @@ describe.skipIf(!url)("RLS and privileges", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it("keeps construction plans server-written and one active per project", async () => {
+    const svc = (sql: string, params: unknown[]) => as("service_role", null, sql, params);
+    let version = 1;
+    const queue = (status = "queued") =>
+      svc(
+        `insert into public.construction_plans
+           (project_id, user_id, analysis_id, analysis_fingerprint, status, version)
+         values ($1, $2, $3, 'fp', $4, $5) returning id`,
+        [aliceProject, alice, aliceAnalysis, status, version++],
+      );
+    const first = await queue();
+    await expect(queue()).rejects.toThrow(/construction_plans_one_active_idx/);
+    await svc("update public.construction_plans set status = 'succeeded' where id = $1", [
+      first.rows[0].id,
+    ]);
+
+    const mine = await asAlice("select id from public.construction_plans");
+    expect(mine.rows.map((r) => r.id)).toEqual([first.rows[0].id]);
+    const bobs = await as("authenticated", bob, "select id from public.construction_plans");
+    expect(bobs.rowCount).toBe(0);
+    await expect(
+      asAlice(
+        `insert into public.construction_plans (project_id, user_id, analysis_id, analysis_fingerprint)
+         values ($1, $2, $3, 'x')`,
+        [aliceProject, alice, aliceAnalysis],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asAlice("update public.construction_plans set status = 'failed'")).rejects.toThrow(
+      /permission denied/,
+    );
+    // A plan can't point at another user's project.
+    await expect(
+      svc(
+        `insert into public.construction_plans (project_id, user_id, analysis_id, analysis_fingerprint, version)
+         values ($1, $2, $3, 'x', 99)`,
+        [bobProject, alice, aliceAnalysis],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("has the planning enum values and tutorial link", async () => {
+    await expect(
+      as("service_role", null, "update public.projects set status = 'planned' where id = $1", [
+        aliceProject,
+      ]),
+    ).resolves.toBeTruthy();
+    await expect(
+      as(
+        "service_role",
+        null,
+        "insert into public.usage_records (user_id, kind) values ($1, 'construction_plan')",
+        [alice],
+      ),
+    ).resolves.toBeTruthy();
+    const col = await as(
+      "service_role",
+      null,
+      "select 1 from information_schema.columns where table_name = 'tutorials' and column_name = 'plan_id'",
+    );
+    expect(col.rowCount).toBe(1);
+  });
+
   it("deleting a project cascades to its tutorials and steps", async () => {
     await asAlice("delete from public.projects where id = $1", [aliceProject]);
     const steps = await as(
