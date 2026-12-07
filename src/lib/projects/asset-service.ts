@@ -71,6 +71,19 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
     return project;
   }
 
+  /** Images can't change while the analysis is reading them. */
+  async function requireEditableProject(userId: string, projectId: string) {
+    const project = await requireProject(userId, projectId);
+    if (project.status === "analysing") {
+      throw new UploadError(
+        "busy",
+        "Your design is being analysed. Please wait for it to finish before changing images.",
+        409,
+      );
+    }
+    return project;
+  }
+
   /** Keep project status in step with whether a primary reference exists. */
   async function syncStatus(userId: string, projectId: string, status: ProjectStatus) {
     const assets = await repo.listAssets(userId, projectId);
@@ -100,7 +113,7 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
       contentType: string;
       replaceAssetId?: string;
     }) {
-      await requireProject(input.userId, input.projectId);
+      await requireEditableProject(input.userId, input.projectId);
       if (!Number.isFinite(input.size) || input.size <= 0)
         throw new UploadError("empty", "This file is empty.");
       if (input.size > MAX_UPLOAD_BYTES) {
@@ -142,7 +155,7 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
       kind: AssetKind;
       replaceAssetId?: string;
     }): Promise<ProjectAssetRow> {
-      const project = await requireProject(input.userId, input.projectId);
+      const project = await requireEditableProject(input.userId, input.projectId);
       if (!UUID.test(input.uploadId)) throw new NotFoundError("Upload not found");
       const incoming = incomingPath(input.userId, input.projectId, input.uploadId);
 
@@ -242,7 +255,7 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
       crop?: CropRect | null;
       makePrimary?: boolean;
     }): Promise<ProjectAssetRow> {
-      await requireProject(input.userId, input.projectId);
+      await requireEditableProject(input.userId, input.projectId);
       const assets = await repo.listAssets(input.userId, input.projectId);
       const asset = assets.find((a) => a.id === input.assetId);
       if (!asset) throw new NotFoundError("Image not found");
@@ -279,7 +292,7 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
     },
 
     async deleteAsset(input: { userId: string; projectId: string; assetId: string }) {
-      const project = await requireProject(input.userId, input.projectId);
+      const project = await requireEditableProject(input.userId, input.projectId);
       const assets = await repo.listAssets(input.userId, input.projectId);
       const asset = assets.find((a) => a.id === input.assetId);
       if (!asset) throw new NotFoundError("Image not found");

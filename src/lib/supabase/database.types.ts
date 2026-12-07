@@ -131,6 +131,10 @@ export type DesignAnalysisRow = {
   confirmed_at: Timestamp | null;
   error_message: string | null;
   attempts: number;
+  asset_id: Uuid | null;
+  asset_fingerprint: string | null;
+  started_at: Timestamp | null;
+  completed_at: Timestamp | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 };

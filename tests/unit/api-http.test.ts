@@ -8,6 +8,7 @@ const { assertSameOrigin, handle, HttpError, readJson, requireApiUser } =
   await import("@/lib/api/http");
 const { UploadError } = await import("@/lib/uploads/errors");
 const { NotFoundError } = await import("@/lib/projects/asset-service");
+const { AnalysisError } = await import("@/lib/analysis/service");
 
 const req = (headers: Record<string, string>, body?: string) =>
   new Request("http://localhost:3000/api/x", { method: "POST", headers, body });
@@ -52,6 +53,12 @@ describe("handle", () => {
     expect((await run(new UploadError("too_large", "Too big", 413))).status).toBe(413);
     expect((await run(new NotFoundError())).status).toBe(404);
     expect((await run(new HttpError(403, "no"))).status).toBe(403);
+  });
+
+  it("maps analysis errors with their code", async () => {
+    const res = await run(new AnalysisError("limit_reached", "Daily limit reached", 429));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: { code: "limit_reached" } });
   });
 
   it("hides internal error details", async () => {

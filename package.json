@@ -19,6 +19,7 @@
     "kb:sync": "tsx --env-file-if-exists=.env.local scripts/kb-sync.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@napi-rs/canvas": "^1.2.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

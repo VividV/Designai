@@ -8,7 +8,8 @@ export type UploadErrorCode =
   | "encrypted_pdf"
   | "empty_pdf"
   | "invalid_crop"
-  | "limit_reached";
+  | "limit_reached"
+  | "busy";
 
 /** Upload failure with a message that is safe and helpful to show the user. */
 export class UploadError extends Error {

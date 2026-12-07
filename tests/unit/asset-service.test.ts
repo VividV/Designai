@@ -186,6 +186,20 @@ describe("asset service", () => {
     expect(deps.files.size).toBe(0);
   });
 
+  it("locks images while an analysis is running", async () => {
+    const row = await upload(await makeImage("png"));
+    deps.projects.get(projectId)!.status = "analysing";
+    const busy = { code: "busy", status: 409 };
+    await expect(upload(await makeImage("png"))).rejects.toMatchObject(busy);
+    await expect(
+      service.editAsset({ userId: alice, projectId, assetId: row.id, rotation: 90 }),
+    ).rejects.toMatchObject(busy);
+    await expect(
+      service.deleteAsset({ userId: alice, projectId, assetId: row.id }),
+    ).rejects.toMatchObject(busy);
+    expect(deps.assets).toHaveLength(1);
+  });
+
   it("returns signed URLs and never storage paths to the browser", async () => {
     const row = await upload(await makeImage("png"));
     const [dto] = await service.toDTOs([row]);

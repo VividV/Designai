@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { AnalysisError } from "@/lib/analysis/service";
 import { NotFoundError } from "@/lib/projects/asset-service";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/env/public";
@@ -68,6 +69,7 @@ export function handle<Ctx>(fn: (request: Request, ctx: Ctx) => Promise<Response
       if (error instanceof HttpError) return jsonError(error.status, error.message, error.code);
       if (error instanceof UploadError) return jsonError(error.status, error.message, error.code);
       if (error instanceof NotFoundError) return jsonError(404, error.message, "not_found");
+      if (error instanceof AnalysisError) return jsonError(error.status, error.message, error.code);
       if (error instanceof SupabaseNotConfiguredError) {
         return jsonError(503, "Storage isn’t configured for this site yet.", "not_configured");
       }

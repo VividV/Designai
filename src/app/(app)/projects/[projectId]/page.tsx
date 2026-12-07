@@ -10,6 +10,7 @@ import { EditDetailsDialog } from "@/components/projects/edit-details-dialog";
 import { FavouriteButton, ProjectMenu } from "@/components/projects/project-actions";
 import { ReferenceUploader } from "@/components/projects/reference-uploader";
 import { StatusBadge } from "@/components/projects/status-badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireOnboardedUser } from "@/lib/auth/session";
@@ -102,19 +103,34 @@ async function ProjectContent({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground">
-              {hasPrimary ? (
+              {!hasPrimary ? (
+                <p>Upload the design you want to recreate. It will become your main reference.</p>
+              ) : project.status === "analysing" ? (
+                <>
+                  <p>Your design is being analysed. This usually takes under two minutes.</p>
+                  <Button asChild size="sm">
+                    <Link href={routes.projectAnalysis(project.id)}>View progress</Link>
+                  </Button>
+                </>
+              ) : project.status === "uploaded" || project.status === "draft" ? (
                 <>
                   <p>
-                    Your main reference is ready. Crop it to the part you want to learn, and add
-                    close-ups or other angles as extra references if you have them.
+                    Your main reference is ready. Crop it to the part you want to learn first, then
+                    let AI break it into shapes, colours and text.
                   </p>
-                  <p className="rounded-lg bg-muted px-3 py-2 text-foreground">
-                    AI design analysis is coming in the next release. Your images will be analysed
-                    from here.
-                  </p>
+                  <Button asChild size="sm">
+                    <Link href={routes.projectAnalysis(project.id)}>
+                      <ScanSearch /> Analyse design
+                    </Link>
+                  </Button>
                 </>
               ) : (
-                <p>Upload the design you want to recreate. It will become your main reference.</p>
+                <>
+                  <p>Your design has been analysed. Review what was found.</p>
+                  <Button asChild size="sm">
+                    <Link href={routes.projectAnalysis(project.id)}>Review analysis</Link>
+                  </Button>
+                </>
               )}
             </CardContent>
           </Card>

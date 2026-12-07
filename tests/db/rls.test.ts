@@ -311,6 +311,43 @@ describe.skipIf(!url)("RLS and privileges", () => {
     ).rejects.toThrow(/foreign key/);
   });
 
+  it("allows only one queued or running analysis per project", async () => {
+    const svc = (sql: string, params: unknown[]) => as("service_role", null, sql, params);
+    let version = 10;
+    const queue = () =>
+      svc(
+        `insert into public.design_analyses (project_id, user_id, status, version, asset_fingerprint)
+         values ($1, $2, 'queued', $3, 'a:1') returning id, started_at, completed_at, asset_id`,
+        [aliceProject, alice, version++],
+      );
+    const first = await queue();
+    expect(first.rows[0]).toMatchObject({ started_at: null, completed_at: null, asset_id: null });
+    await expect(queue()).rejects.toThrow(/design_analyses_one_active_idx/);
+    // Once the job finishes another can start.
+    await svc("update public.design_analyses set status = 'failed' where id = $1", [
+      first.rows[0].id,
+    ]);
+    await expect(queue()).resolves.toBeTruthy();
+  });
+
+  it("lets users read but not start or complete their own analyses", async () => {
+    const mine = await asAlice("select id from public.design_analyses where project_id = $1", [
+      aliceProject,
+    ]);
+    expect(mine.rowCount).toBeGreaterThan(0);
+    await expect(
+      asAlice(
+        "insert into public.design_analyses (project_id, user_id, status) values ($1, $2, 'queued')",
+        [aliceProject, alice],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      asAlice("update public.design_analyses set status = 'succeeded' where id = $1", [
+        aliceAnalysis,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("deleting a project cascades to its tutorials and steps", async () => {
     await asAlice("delete from public.projects where id = $1", [aliceProject]);
     const steps = await as(

@@ -140,3 +140,37 @@ Library is prerendered with no database round trip.
   every note), so the UI says "available", "check your version" or "not in your version".
 - Facts that need checking against a current release carry a `reviewNote`, which is never
   shown to learners.
+
+## ADR-012 Design analysis as a tracked job with structured output (Phase 5)
+
+Analysis runs as a row in `design_analyses`, not inside a long request the browser waits on.
+
+- **Flow.** `POST /api/projects/:id/analysis` checks ownership, the per-project daily limit
+  and that a main reference exists, inserts a `queued` row (provider, model, `is_mock`, the
+  asset and its fingerprint), sets the project to `analysing` and returns 202. The job runs in
+  `after()`; the page polls `GET` every 2.5 s. A partial unique index allows one queued/running
+  job per project, so double clicks and second tabs get the existing job. The worker claims the
+  row atomically (`queued` → `running`), so it runs once. Jobs stuck for 10 minutes are
+  failed on the next read. Image edits are refused (409 `busy`) while a job runs.
+- **Provider abstraction.** `AnalysisProvider` has a live Claude implementation and a mock.
+  The mock is chosen whenever `AI_PROVIDER` is not `anthropic` or no key is set. Its output is
+  marked `is_mock` in storage, every text field carries "[Mock — not AI]", confidences are 0,
+  and the UI shows a warning banner. Only the palette is real (measured from pixels).
+- **Structured output.** The live provider streams one request with a JSON-schema output
+  format generated from zod, so the response always parses. Constraints the API cannot enforce
+  are moved into descriptions by the SDK, so the model-facing schema is lenient and
+  `normaliseAnalysis` clamps, deduplicates and validates into the strict stored schema
+  (`ANALYSIS_SCHEMA_VERSION`). Invalid output is retried once; refusals, truncation, rate
+  limits and outages map to `AiError` codes with learner-friendly messages.
+- **Confidence and uncertainty.** Every component has a 0–1 confidence and an optional
+  uncertainty note; the analysis has overall confidence and a list of open questions. The UI
+  shows these as "Confident / Fairly sure / Unsure" and tells learners they can correct it.
+- **Images.** We resize the working image ourselves to exactly the size the API would use
+  (long edge ≤ 2576 px, ≤ 4784 visual tokens), so the pixel boxes the model returns match the
+  image we hold; we normalise them to 0–1. Metadata is stripped. Uploads are never used for
+  training.
+- **Prompt safety.** The system prompt is static (cache-friendly). Project title, notes and
+  any text in the image are treated as data inside `<learner_context>`, not instructions.
+- **Cost tracking.** Every call, including failed ones, records tokens and an estimated USD
+  cost in `usage_records` (`design_analysis`), per model actually served (fallbacks included).
+  Prices live in `src/lib/ai/pricing.ts`; unknown models record a null cost.

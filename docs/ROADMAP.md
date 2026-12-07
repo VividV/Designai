@@ -11,7 +11,7 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | 2   | Auth, onboarding & database      | ✅     | Supabase clients (server/browser/proxy), all migrations + RLS, register/login/logout/reset, `proxy.ts` route protection, onboarding (skill level, OS, Illustrator version)                                    |
 | 3   | Dashboard, projects & upload     | ✅     | App shell, dashboard, My Projects (search/organise/delete), upload flow (validation by magic bytes, Sharp preprocessing, SVG sanitisation, PDF first-page raster, crop/rotate), private storage + signed URLs |
 | 4   | Illustrator knowledge base       | ✅     | 55 tools/panels/commands with Win+Mac shortcuts, locations, mistakes, version notes; `resolveTool` lookup + AI prompt catalogue; generated seed; Learning Library + tool pages                                |
-| 5   | AI image analysis                | ⬜     | Provider abstraction (live Claude + labelled mock), analysis + component identification services, zod schemas with confidence/uncertainty, job table + status polling, usage/cost tracking                    |
+| 5   | AI image analysis                | ✅     | Provider abstraction (live Claude + labelled mock), analysis + component identification services, zod schemas with confidence/uncertainty, job table + status polling, usage/cost tracking                    |
 | 6   | Construction planning            | ⬜     | Planning + tool-selection services, analysis confirmation & correction screen                                                                                                                                 |
 | 7   | Tutorial generation & validation | ⬜     | Tutorial generator, validator (schema + knowledge-base cross-check), safe retries, persisted `tutorials` / `tutorial_steps`                                                                                   |
 | 8   | Visual demonstration engine      | ⬜     | Deterministic SVG renderer from a typed diagram DSL: annotated tool, before/after, sequential frames; viewer component                                                                                        |
@@ -31,12 +31,12 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | Onboarding            | 2 ✅  | Screenshot feedback         | 11       |
 | Dashboard             | 3 ✅  | Tutorial completion         | 12       |
 | Design upload         | 3 ✅  | My Projects                 | 3 ✅, 12 |
-| AI analysis           | 5     | Learning Library            | 4 ✅     |
+| AI analysis           | 5 ✅  | Learning Library            | 4 ✅     |
 | Analysis confirmation | 6     | Profile & settings          | 2 ✅, 14 |
 | Tutorial workspace    | 9     | Subscription & billing      | 13       |
 | Usage limit & upgrade | 13    |                             |          |
 
-## Known gaps after Phase 4
+## Known gaps after Phase 5
 
 - **No live Supabase project yet.** Upload processing is tested end to end against in-memory
   storage, and under a production build; the database rules with `npm run test:db`. The
@@ -44,7 +44,19 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
   `docs/SUPABASE_SETUP.md`).
 - Raw uploads that are never finalised (user closes the tab mid-upload) stay in
   `<user>/<project>/incoming/` until a cleanup job runs. Scheduled cleanup is Phase 14.
-- The project page states that AI analysis is coming; the "Analyse" action arrives in Phase 5.
+- **Live Claude analysis has not run end to end yet.** The provider is tested with a fake
+  client (request shape, refusals, truncation, invalid output, error mapping, usage). Set
+  `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, then analyse a few designs to check box
+  placement and wording before launch.
+- Jobs run in `after()` on the request that started them (up to 300 s). If the instance dies
+  mid-job, the row is marked failed after 10 minutes and the learner can retry; there is no
+  durable queue. Revisit if analysis times grow or retries become common.
+- Analysis is limited to 5 runs per project per day (cost guard). Plan-based limits arrive in
+  Phase 13.
+- If the API serves a request from a fallback model with a smaller image limit, that model
+  sees a downscaled image and its pixel boxes may be on a different scale. The served model is
+  recorded; check box placement on fallback-served analyses during the live test.
+- Correcting the analysis (rename, merge, fix colours) is Phase 6; the result is read-only now.
 - Resume tutorial and PDF export on project cards arrive with Phases 9 and 12.
 - My Projects lists up to 200 projects per view (no pagination yet).
 - Free/Pro limits on projects and uploads are enforced in Phase 13; today the only limit is
