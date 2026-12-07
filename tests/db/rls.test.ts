@@ -208,6 +208,35 @@ describe.skipIf(!url)("RLS and privileges", () => {
     await expect(as("anon", null, "select * from public.illustrator_tools")).resolves.toBeTruthy();
   });
 
+  it("serves the seeded knowledge base read-only", async () => {
+    const res = await as<{ n: number; slugs: string[] }>(
+      "anon",
+      null,
+      "select count(*)::int as n, array_agg(slug) as slugs from public.illustrator_tools",
+    );
+    expect(res.rows[0]!.n).toBeGreaterThanOrEqual(40);
+    expect(res.rows[0]!.slugs).toContain("shape-builder");
+    const pen = await as<{ shortcut_mac: string; data: { steps: string[] }; aliases: string[] }>(
+      "authenticated",
+      alice,
+      "select shortcut_mac, data, aliases from public.illustrator_tools where slug = 'pathfinder'",
+    );
+    expect(pen.rows[0]!.shortcut_mac).toBe("Shift+Cmd+F9");
+    expect(pen.rows[0]!.data.steps.length).toBeGreaterThan(1);
+    expect(pen.rows[0]!.aliases).toContain("minus front");
+    await expect(
+      asAlice("update public.illustrator_tools set name = 'x' where slug = 'pen'"),
+    ).rejects.toThrow(/permission denied/);
+    // Steps can reference tools by slug.
+    const linked = await as(
+      "service_role",
+      null,
+      "update public.tutorial_steps set tool_slug = 'ellipse' where tutorial_id = $1 and step_number = 1",
+      [aliceTutorial],
+    );
+    expect(linked.rowCount).toBe(1);
+  });
+
   it("confines storage access to the user's own folder", async () => {
     const ok = await asAlice(
       "insert into storage.objects (bucket_id, name) values ('design-uploads', $1)",

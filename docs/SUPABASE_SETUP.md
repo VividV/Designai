@@ -16,6 +16,14 @@ Migrations create all tables, enums, Row Level Security policies, column-level p
 private storage buckets (`design-uploads`, `progress-uploads`) and the trigger that provisions a
 profile and a Free subscription for each new user.
 
+Then load the Illustrator knowledge base (idempotent; re-run whenever `src/lib/illustrator/tools`
+changes):
+
+```bash
+npm run kb:sync            # upserts with SUPABASE_SERVICE_ROLE_KEY from .env.local
+# or paste supabase/seed/illustrator_tools.sql into the SQL editor
+```
+
 ## 2. Environment variables
 
 From **Project Settings → API**, set in `.env.local` (and in Vercel):
@@ -55,5 +63,5 @@ opens the link in the same browser they signed up in.
 ## Testing the database locally
 
 `npm run test:db` starts a throwaway PostgreSQL, applies a small shim of Supabase's `auth` and
-`storage` schemas (`supabase/tests/supabase-shim.sql`), runs every migration, then runs the RLS
+`storage` schemas (`supabase/tests/supabase-shim.sql`), runs every migration, applies `supabase/seed/*.sql` twice (proving it is idempotent), then runs the RLS
 tests in `tests/db/`. It needs PostgreSQL 15+ binaries but no Docker or Supabase account.

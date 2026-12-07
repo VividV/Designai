@@ -10,6 +10,7 @@ import { routes } from "@/lib/routes";
 const NAV = [
   { href: routes.dashboard, label: "Dashboard" },
   { href: routes.projects, label: "Projects" },
+  { href: routes.library, label: "Library" },
   { href: routes.settings, label: "Settings" },
 ] as const;
 

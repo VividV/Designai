@@ -8,9 +8,9 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | #   | Phase                            | Status | Key deliverables                                                                                                                                                                                              |
 | --- | -------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Foundation & design system       | ✅     | Next.js 16 + TS, Tailwind v4 tokens, shadcn/ui primitives, env validation, `.env.example`, security headers, health endpoint, Vitest, landing page, docs                                                      |
-| 2   | Auth, onboarding & database      | ⬜     | Supabase clients (server/browser/proxy), all migrations + RLS, register/login/logout/reset, `proxy.ts` route protection, onboarding (skill level, OS, Illustrator version)                                    |
-| 3   | Dashboard, projects & upload     | ⬜     | App shell, dashboard, My Projects (search/organise/delete), upload flow (validation by magic bytes, Sharp preprocessing, SVG sanitisation, PDF first-page raster, crop/rotate), private storage + signed URLs |
-| 4   | Illustrator knowledge base       | ⬜     | `illustrator_tools` seed (≥25 tools, version-aware), retrieval service, Learning Library screen                                                                                                               |
+| 2   | Auth, onboarding & database      | ✅     | Supabase clients (server/browser/proxy), all migrations + RLS, register/login/logout/reset, `proxy.ts` route protection, onboarding (skill level, OS, Illustrator version)                                    |
+| 3   | Dashboard, projects & upload     | ✅     | App shell, dashboard, My Projects (search/organise/delete), upload flow (validation by magic bytes, Sharp preprocessing, SVG sanitisation, PDF first-page raster, crop/rotate), private storage + signed URLs |
+| 4   | Illustrator knowledge base       | ✅     | 55 tools/panels/commands with Win+Mac shortcuts, locations, mistakes, version notes; `resolveTool` lookup + AI prompt catalogue; generated seed; Learning Library + tool pages                                |
 | 5   | AI image analysis                | ⬜     | Provider abstraction (live Claude + labelled mock), analysis + component identification services, zod schemas with confidence/uncertainty, job table + status polling, usage/cost tracking                    |
 | 6   | Construction planning            | ⬜     | Planning + tool-selection services, analysis confirmation & correction screen                                                                                                                                 |
 | 7   | Tutorial generation & validation | ⬜     | Tutorial generator, validator (schema + knowledge-base cross-check), safe retries, persisted `tutorials` / `tutorial_steps`                                                                                   |
@@ -24,19 +24,19 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 
 ## Screens → phase map
 
-| Screen                | Phase | Screen                      | Phase |
-| --------------------- | ----- | --------------------------- | ----- |
-| Landing               | 1 ✅  | Visual demonstration viewer | 8     |
-| Registration / Login  | 2     | Contextual AI tutor         | 10    |
-| Onboarding            | 2     | Screenshot feedback         | 11    |
-| Dashboard             | 3     | Tutorial completion         | 12    |
-| Design upload         | 3     | My Projects                 | 3, 12 |
-| AI analysis           | 5     | Learning Library            | 4     |
-| Analysis confirmation | 6     | Profile & settings          | 2, 14 |
-| Tutorial workspace    | 9     | Subscription & billing      | 13    |
-| Usage limit & upgrade | 13    |                             |       |
+| Screen                | Phase | Screen                      | Phase    |
+| --------------------- | ----- | --------------------------- | -------- |
+| Landing               | 1 ✅  | Visual demonstration viewer | 8        |
+| Registration / Login  | 2 ✅  | Contextual AI tutor         | 10       |
+| Onboarding            | 2 ✅  | Screenshot feedback         | 11       |
+| Dashboard             | 3 ✅  | Tutorial completion         | 12       |
+| Design upload         | 3 ✅  | My Projects                 | 3 ✅, 12 |
+| AI analysis           | 5     | Learning Library            | 4 ✅     |
+| Analysis confirmation | 6     | Profile & settings          | 2 ✅, 14 |
+| Tutorial workspace    | 9     | Subscription & billing      | 13       |
+| Usage limit & upgrade | 13    |                             |          |
 
-## Known gaps after Phase 3
+## Known gaps after Phase 4
 
 - **No live Supabase project yet.** Upload processing is tested end to end against in-memory
   storage, and under a production build; the database rules with `npm run test:db`. The
@@ -55,3 +55,9 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 - `/api/health` returns `503 misconfigured` in production builds until a live AI provider is
   configured (or `AI_ALLOW_MOCK_IN_PRODUCTION=true` for a labelled preview deploy). Intended.
 - shadcn/ui components are hand-written (registry host unreachable here); `components.json` is set.
+- **Knowledge base accuracy.** Shortcuts and menu paths follow Illustrator 2023–2026 defaults.
+  Entries with a `reviewNote` (e.g. Curvature Tool toolbar grouping, Drop Shadow's Stylize
+  submenu) should be checked against the current release; custom keyboard sets will differ.
+  The library is English-only and uses lucide icons as visual identifiers, not Adobe's icons.
+- The knowledge base must be loaded into a live project with `npm run kb:sync` (or by running
+  `supabase/seed/illustrator_tools.sql`) after migrations; the app itself reads from code.

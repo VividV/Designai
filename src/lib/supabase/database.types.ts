@@ -68,6 +68,11 @@ export type IllustratorToolRow = {
   examples: string[];
   min_version: string | null;
   version_notes: Json;
+  kind: "tool" | "panel" | "command" | "effect";
+  difficulty: "beginner" | "intermediate";
+  aliases: string[];
+  data: Json;
+  content_version: number;
   created_at: Timestamp;
   updated_at: Timestamp;
 };

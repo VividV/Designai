@@ -30,6 +30,12 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   echo "→ applying $(basename "$f")"
   "${PSQL[@]}" -f "$f"
 done
+for f in "$ROOT"/supabase/seed/*.sql; do
+  [ -e "$f" ] || continue
+  echo "→ seeding $(basename "$f") (twice, to prove it is idempotent)"
+  "${PSQL[@]}" -f "$f"
+  "${PSQL[@]}" -f "$f"
+done
 
 export TEST_DATABASE_URL="postgresql://postgres@localhost/postgres?host=$SOCK_DIR&port=$PORT"
 cd "$ROOT"

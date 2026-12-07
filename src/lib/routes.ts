@@ -12,6 +12,8 @@ export const routes = {
   projects: "/projects",
   projectNew: "/projects/new",
   project: (id: string) => `/projects/${id}`,
+  library: "/library",
+  libraryTool: (slug: string) => `/library/${slug}`,
 } as const;
 
 /** Areas that require a signed-in user. */

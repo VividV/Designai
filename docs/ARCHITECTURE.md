@@ -114,3 +114,29 @@ The browser only ever receives short-lived signed URLs (1 hour), never storage p
 state-changing API routes require a same-origin `Origin` header and a JSON content type (CSRF
 protection) and return friendly, non-leaking error messages. Upload logic depends on
 `ObjectStorage` and `AssetRepository` interfaces, so it is tested without Supabase.
+
+## ADR-011 Illustrator knowledge base: typed code as source of truth (Phase 4)
+
+Tool knowledge is authored as typed, zod-validated TypeScript in `src/lib/illustrator/tools/`
+(one file per category), not edited in the database. Reasons: it is reviewed in pull requests,
+validated in CI (schema, unique slugs and aliases, valid cross-references, Mac/Windows modifier
+names), versioned with the code that renders it, and available at build time so the Learning
+Library is prerendered with no database round trip.
+
+- `knowledge.ts` is the lookup service: `getTool`, `searchTools`, `resolveTool` (maps AI
+  wording such as "Ellipse Tool (L)" or "Pathfinder > Unite" to an entry, returning `null`
+  rather than guessing), `toolForLearner` (OS-specific shortcuts, version notes and availability
+  from the learner's profile) and `toolCatalogForPrompt` (stable, cache-friendly list for AI
+  prompts). Tutorial generation (Phase 7) must take shortcuts and locations from here, not
+  from model output.
+- The `illustrator_tools` table mirrors the code (migration 0007 adds `kind`, `difficulty`,
+  `aliases`, full `data` JSON and `content_version`) so `tutorial_steps.tool_slug` has a real
+  foreign key. `npm run kb:seed` regenerates `supabase/seed/illustrator_tools.sql`, which embeds
+  the rows as one JSON literal expanded with `jsonb_populate_recordset` (no string-built SQL);
+  a unit test fails if it is stale. `npm run kb:sync` upserts the same rows with the service
+  role. Removed entries are not deleted from the table, because steps may reference them.
+- Version handling: entries carry `since` (first release year) and `versionNotes` with year
+  ranges. Onboarding answers map to ranges ("older" = ≤2022, "newer" = ≥2027, "unsure" = show
+  every note), so the UI says "available", "check your version" or "not in your version".
+- Facts that need checking against a current release carry a `reviewNote`, which is never
+  shown to learners.
