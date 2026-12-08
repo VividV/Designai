@@ -31,6 +31,9 @@ export const PLAN_STALE_AFTER_MS = 10 * 60 * 1000;
 /** Guard against runaway cost until plan limits arrive (Phase 13). */
 export const MAX_PLANS_PER_PROJECT_PER_DAY = 5;
 /** Model calls per job: one corrected retry when output fails validation. */
+/** Statuses a review change sends back to "analysed": the plan must be confirmed again. */
+const RESET_ON_REVIEW_CHANGE = new Set<ProjectStatus>(["planned", "ready"]);
+
 export const MAX_PLAN_ATTEMPTS = 2;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -262,7 +265,7 @@ export function createPlanningService(deps: {
     if (lock === "planning") {
       throw new PlanningError(
         "busy",
-        "Your build plan is being made. Try again when it’s done.",
+        "Your build plan or tutorial is being made. Try again when it’s done.",
         409,
       );
     }
@@ -294,13 +297,14 @@ export function createPlanningService(deps: {
       editedAt: now().toISOString(),
     };
     await repo.saveReview(state.row.id, { user_corrections: review, confirmed_at: null });
-    if (project.status === "planned") {
-      // The existing plan no longer matches; the learner needs to confirm again.
+    const reset = RESET_ON_REVIEW_CHANGE.has(project.status);
+    if (reset) {
+      // The existing plan (and any tutorial from it) no longer matches; confirm again.
       await repo.setProjectStatus(userId, projectId, "analysed");
     }
     return {
       state: { ...state, review, row: { ...state.row, confirmed_at: null } },
-      project: { status: project.status === "planned" ? "analysed" : project.status },
+      project: { status: reset ? "analysed" : project.status },
     };
   }
 
@@ -331,15 +335,14 @@ export function createPlanningService(deps: {
       if (project.status === "generating") {
         throw new PlanningError(
           "busy",
-          "Your build plan is being made. Try again when it’s done.",
+          "Your build plan or tutorial is being made. Try again when it’s done.",
           409,
         );
       }
       await repo.saveReview(state.row.id, { user_corrections: null, confirmed_at: null });
-      if (project.status === "planned") {
-        await repo.setProjectStatus(input.userId, input.projectId, "analysed");
-      }
-      const status = project.status === "planned" ? "analysed" : project.status;
+      const reset = RESET_ON_REVIEW_CHANGE.has(project.status);
+      if (reset) await repo.setProjectStatus(input.userId, input.projectId, "analysed");
+      const status = reset ? "analysed" : project.status;
       return toReviewDTO(
         { ...state, review: null, row: { ...state.row, confirmed_at: null } },
         status,
@@ -367,6 +370,15 @@ export function createPlanningService(deps: {
       if (active && isActiveStatus(active.status)) {
         const state = await reviewState(input.userId, input.projectId);
         return { plan: toPlanDTO(active, currentFingerprint(state)), started: false };
+      }
+      // No plan job is running, so another job (a tutorial) holds the project.
+      const status = (await repo.getProject(input.userId, input.projectId))?.status;
+      if (status === "generating" || status === "analysing") {
+        throw new PlanningError(
+          "busy",
+          "Your design is still being worked on. Try again when it’s done.",
+          409,
+        );
       }
 
       let state: ReviewState;

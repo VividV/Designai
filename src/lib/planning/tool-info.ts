@@ -13,6 +13,8 @@ export type ToolInfo = {
   /** Shortcut for the learner's OS (or both, when unknown), e.g. "⇧ M". */
   shortcut: string | null;
   availability: Availability;
+  /** Where to find it in Illustrator, from the knowledge base. */
+  location: string;
   href: string;
 };
 
@@ -39,6 +41,7 @@ export function toolInfoForLearner(learner: {
           name: tool.name,
           shortcut,
           availability: view.availability,
+          location: tool.location.description,
           href: routes.libraryTool(tool.slug),
         },
       ];

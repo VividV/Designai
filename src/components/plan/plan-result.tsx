@@ -17,7 +17,7 @@ import type { DesignAnalysis } from "@/lib/analysis/schema";
 import { operationCount, type ConstructionPlan } from "@/lib/planning/schema";
 import type { ToolInfo } from "@/lib/planning/tool-info";
 
-function ToolChip({ slug, tools }: { slug: string; tools: Record<string, ToolInfo> }) {
+export function ToolChip({ slug, tools }: { slug: string; tools: Record<string, ToolInfo> }) {
   const tool = tools[slug];
   if (!tool) return <Badge variant="outline">{slug}</Badge>;
   return (

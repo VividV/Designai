@@ -15,6 +15,7 @@ export const routes = {
   projectAnalysis: (id: string) => `/projects/${id}/analysis`,
   projectReview: (id: string) => `/projects/${id}/review`,
   projectPlan: (id: string) => `/projects/${id}/plan`,
+  projectTutorial: (id: string) => `/projects/${id}/tutorial`,
   library: "/library",
   libraryTool: (slug: string) => `/library/${slug}`,
 } as const;

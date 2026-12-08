@@ -410,6 +410,91 @@ describe.skipIf(!url)("RLS and privileges", () => {
     expect(col.rowCount).toBe(1);
   });
 
+  it("writes tutorials atomically, one active per project, from the server only", async () => {
+    const svc = (sql: string, params: unknown[] = []) => as("service_role", null, sql, params);
+    const queued = await svc(
+      `insert into public.tutorials (project_id, user_id, status, version)
+       values ($1, $2, 'queued', 2) returning id`,
+      [aliceProject, alice],
+    );
+    const id = queued.rows[0].id as string;
+    await expect(
+      svc(
+        `insert into public.tutorials (project_id, user_id, status, version)
+         values ($1, $2, 'running', 3)`,
+        [aliceProject, alice],
+      ),
+    ).rejects.toThrow(/tutorials_one_active_idx/);
+
+    const tutorial = JSON.stringify({
+      title: "Badge",
+      summary: "Draw a badge.",
+      difficulty: "beginner",
+      estimated_minutes: 12,
+      overview: { toolsUsed: ["rectangle"] },
+      model: "test-model",
+    });
+    const step = (n: number, slug: string | null) => ({
+      step_number: n,
+      title: `Step ${n}`,
+      objective: "Draw",
+      tool_slug: slug,
+      tool_name: "Rectangle Tool",
+      content: { instructions: [] },
+    });
+    const complete = (steps: unknown[], role: Role = "service_role") =>
+      as(
+        role,
+        role === "service_role" ? null : alice,
+        "select public.complete_tutorial($1, $2, $3)",
+        [id, tutorial, JSON.stringify(steps)],
+      );
+
+    // Only a running job can complete.
+    await expect(complete([step(1, "rectangle")])).rejects.toThrow(/is not running/);
+    await svc("update public.tutorials set status = 'running' where id = $1", [id]);
+    // Users can't call it.
+    await expect(complete([step(1, "rectangle")], "authenticated")).rejects.toThrow(
+      /permission denied/,
+    );
+    // A bad step rolls the whole thing back.
+    await expect(complete([step(1, "rectangle"), step(2, "not-a-tool")])).rejects.toThrow(
+      /foreign key/,
+    );
+    const still = await svc(
+      "select t.status, (select count(*)::int from public.tutorial_steps where tutorial_id = t.id) as n from public.tutorials t where id = $1",
+      [id],
+    );
+    expect(still.rows[0]).toEqual({ status: "running", n: 0 });
+
+    await complete([step(1, "rectangle"), step(2, null)]);
+    const done = await asAlice(
+      `select t.status, t.title, t.estimated_minutes, t.overview, t.model, t.completed_at,
+              array_agg(s.step_number order by s.step_number) as steps,
+              bool_and(s.user_id = $2) as owned
+         from public.tutorials t join public.tutorial_steps s on s.tutorial_id = t.id
+        where t.id = $1
+        group by t.id`,
+      [id, alice],
+    );
+    expect(done.rows[0]).toMatchObject({
+      status: "succeeded",
+      title: "Badge",
+      estimated_minutes: 12,
+      overview: { toolsUsed: ["rectangle"] },
+      model: "test-model",
+      steps: [1, 2],
+      owned: true,
+    });
+    expect(done.rows[0].completed_at).not.toBeNull();
+    // Completing twice is refused.
+    await expect(complete([step(1, "rectangle")])).rejects.toThrow(/is not running/);
+    // Users still can't write tutorials themselves.
+    await expect(
+      asAlice("update public.tutorials set status = 'failed' where id = $1", [id]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("deleting a project cascades to its tutorials and steps", async () => {
     await asAlice("delete from public.projects where id = $1", [aliceProject]);
     const steps = await as(

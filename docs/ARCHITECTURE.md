@@ -213,3 +213,39 @@ Analysis runs as a row in `design_analyses`, not inside a long request the brows
 - **Tool details for the learner** (name, shortcut for their OS, version availability, library
   link) are computed on the server from the profile and passed to the plan view as a small map,
   so the browser doesn't load the knowledge base.
+
+## ADR-014 Tutorial generation and validation (Phase 7)
+
+- **Written from the plan, not from scratch.** A tutorial is a job (`tutorials`, same lifecycle
+  as analysis and planning: one active per project, atomic claim, `after()` runner, 10-minute
+  stale expiry, 5 per project per day, project status `generating` → `ready`). It needs the
+  latest succeeded plan that is not outdated, and stores `plan_id`, a snapshot of the plan and
+  the learner (skill, OS, Illustrator version). A tutorial is shown as outdated when a newer
+  plan exists or the plan itself is outdated; a job whose review changed after the plan was made
+  fails rather than writing from stale data.
+- **The validator ties every step to the plan.** The model lists the plan operations each step
+  teaches. `buildTutorial` requires every operation to be taught, in plan order; each step's
+  main tool must be used by its operations; every tool (step and instruction) must exist in the
+  knowledge base and the learner's version; every step needs instructions and a success check.
+  Part ids, stage and tools used are derived from the plan, not trusted from the model.
+  Difficulty, skills and artboard come from the plan. Rejected tutorials are retried once with
+  the problems sent back.
+- **Shortcuts and locations never come from the model.** The prompt asks the model not to
+  write tool shortcuts or menu paths; the app shows them from the knowledge base, for the OS and
+  version the tutorial was written for. As a second check, `checkShortcutClaims` finds
+  "Tool name (keys)" patterns in all generated text and rejects shortcuts that don't match the
+  knowledge base (order- and spelling-insensitive; overlapping names resolve to the longest).
+- **Stored atomically.** `complete_tutorial(id, tutorial, steps)` (security invoker, executable
+  by `service_role` only) marks a _running_ job succeeded and replaces its steps in one
+  transaction, so a learner never sees a half-written tutorial, and a job that expired meanwhile
+  can't be completed. Step content (instructions, settings, tips, mistakes, troubleshooting,
+  success criteria, minutes, tools) is a versioned jsonb document validated with zod on read.
+- **Cross-job locks.** `generating` now means "a plan or a tutorial is being made". While it
+  holds, images, re-analysis, review edits and new plans are refused. Editing the review after a
+  tutorial exists returns the project to `analysed`.
+- **Mock writer.** Without an AI key, a fixed-wording writer turns each plan operation into a
+  step, labelled "[Mock — not AI]", stored with `is_mock`, shown under a "Mock tutorial" banner,
+  recorded at zero cost and passed through the same validator.
+- **One call.** The tutorial is written in a single structured-output call (effort medium) to
+  fit the 300 s route limit; per-stage generation is the documented fallback if live testing
+  shows timeouts or truncation.

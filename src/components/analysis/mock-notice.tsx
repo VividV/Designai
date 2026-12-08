@@ -11,6 +11,10 @@ const COPY = {
     title: "Mock plan — not produced by AI",
     body: "AI isn’t connected on this site, so this plan was made by simple fixed rules for testing the app. It may not be the best way to build your design.",
   },
+  tutorial: {
+    title: "Mock tutorial — not written by AI",
+    body: "AI isn’t connected on this site, so these steps repeat the build plan in fixed wording for testing the app. Don’t use them to learn from.",
+  },
 } as const;
 
 /** Shown wherever mock (non-AI) output appears. Never remove or soften. */

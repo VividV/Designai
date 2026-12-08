@@ -147,7 +147,11 @@ describe("PlanPanel", () => {
     outdated: false,
     ...overrides,
   });
-  const renderPanel = (initial: PlanDTO | null, canPlan = true) =>
+  const renderPanel = (
+    initial: PlanDTO | null,
+    canPlan = true,
+    tutorial: { planId: string | null; status: string } | null = null,
+  ) =>
     render(
       <PlanPanel
         projectId={PROJECT}
@@ -155,6 +159,7 @@ describe("PlanPanel", () => {
         tools={tools}
         partNames={partNamesOf(analysis)}
         canPlan={canPlan}
+        tutorial={tutorial}
       />,
     );
 
@@ -199,5 +204,27 @@ describe("PlanPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(fetchMock.mock.calls.at(-1)![1].method).toBe("POST");
     expect(await screen.findByRole("status")).toHaveTextContent(/getting ready/i);
+  });
+
+  it("builds a tutorial from a current plan and opens it", async () => {
+    fetchMock.mockReturnValueOnce(ok({ tutorial: { id: "t1", status: "queued" } }, 202));
+    renderPanel(dto());
+    await userEvent.click(screen.getByRole("button", { name: /build my tutorial/i }));
+    expect(fetchMock.mock.calls[0]![0]).toBe(`/api/projects/${PROJECT}/tutorial`);
+    expect(fetchMock.mock.calls[0]![1].method).toBe("POST");
+    expect(push).toHaveBeenCalledWith(`/projects/${PROJECT}/tutorial`);
+  });
+
+  it("links to the tutorial written from this plan, and hides building for outdated plans", () => {
+    const { unmount } = renderPanel(dto(), true, { planId: "p1", status: "succeeded" });
+    expect(screen.getByRole("link", { name: /open my tutorial/i })).toHaveAttribute(
+      "href",
+      `/projects/${PROJECT}/tutorial`,
+    );
+    expect(screen.queryByRole("button", { name: /build my tutorial/i })).not.toBeInTheDocument();
+    unmount();
+    renderPanel(dto({ outdated: true }), true, { planId: "old", status: "succeeded" });
+    expect(screen.queryByRole("button", { name: /build my tutorial/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /open my tutorial/i })).not.toBeInTheDocument();
   });
 });

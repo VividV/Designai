@@ -13,7 +13,7 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | 4   | Illustrator knowledge base       | ✅     | 55 tools/panels/commands with Win+Mac shortcuts, locations, mistakes, version notes; `resolveTool` lookup + AI prompt catalogue; generated seed; Learning Library + tool pages                                |
 | 5   | AI image analysis                | ✅     | Provider abstraction (live Claude + labelled mock), analysis + component identification services, zod schemas with confidence/uncertainty, job table + status polling, usage/cost tracking                    |
 | 6   | Construction planning            | ✅     | Planning + tool-selection services, analysis confirmation & correction screen                                                                                                                                 |
-| 7   | Tutorial generation & validation | ⬜     | Tutorial generator, validator (schema + knowledge-base cross-check), safe retries, persisted `tutorials` / `tutorial_steps`                                                                                   |
+| 7   | Tutorial generation & validation | ✅     | Tutorial generator, validator (schema + knowledge-base cross-check), safe retries, persisted `tutorials` / `tutorial_steps`                                                                                   |
 | 8   | Visual demonstration engine      | ⬜     | Deterministic SVG renderer from a typed diagram DSL: annotated tool, before/after, sequential frames; viewer component                                                                                        |
 | 9   | Tutorial workspace               | ⬜     | 3-pane desktop layout, mobile tabs, step navigation, completion, resume                                                                                                                                       |
 | 10  | Contextual AI tutor              | ⬜     | Context assembly (design, tutorial, step, skill, version, history), streaming chat, conversation persistence                                                                                                  |
@@ -34,9 +34,9 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | AI analysis           | 5 ✅  | Learning Library            | 4 ✅     |
 | Analysis confirmation | 6 ✅  | Profile & settings          | 2 ✅, 14 |
 | Tutorial workspace    | 9     | Subscription & billing      | 13       |
-| Usage limit & upgrade | 13    |                             |          |
+| Usage limit & upgrade | 13    | Tutorial (read-only view)   | 7 ✅     |
 
-## Known gaps after Phase 6
+## Known gaps after Phase 7
 
 - **No live Supabase project yet.** Upload processing is tested end to end against in-memory
   storage, and under a production build; the database rules with `npm run test:db`. The
@@ -44,14 +44,14 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
   `docs/SUPABASE_SETUP.md`).
 - Raw uploads that are never finalised (user closes the tab mid-upload) stay in
   `<user>/<project>/incoming/` until a cleanup job runs. Scheduled cleanup is Phase 14.
-- **Live Claude analysis and planning have not run end to end yet.** Both providers are tested
+- **Live Claude analysis, planning and tutorial writing have not run end to end yet.** All three providers are tested
   with a fake client (request shape, refusals, truncation, invalid output, error mapping,
-  usage). Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, then analyse and plan a few
-  designs to check box placement, tool choices and wording before launch.
+  usage). Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`, then analyse, plan and write
+  tutorials for a few designs to check box placement, tool choices and wording before launch.
 - Jobs run in `after()` on the request that started them (up to 300 s). If the instance dies
   mid-job, the row is marked failed after 10 minutes and the learner can retry; there is no
   durable queue. Revisit if analysis times grow or retries become common.
-- Analysis and planning are each limited to 5 runs per project per day (cost guard).
+- Analysis, planning and tutorial writing are each limited to 5 runs per project per day (cost guard).
   Plan-based limits arrive in Phase 13.
 - If the API serves a request from a fallback model with a smaller image limit, that model
   sees a downscaled image and its pixel boxes may be on a different scale. The served model is
@@ -61,7 +61,19 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
   parts into one; learners can describe those in the notes for the plan.
 - If a re-analysis fails after a plan exists, the project keeps its earlier plan and the plan
   page shows it as outdated; the learner re-analyses or re-confirms.
-- "Build my tutorial" arrives in Phase 7; the plan page says so instead of showing a button.
+- **Tutorials are written in one model call** (effort medium, 4-minute timeout, one corrected
+  retry) to fit the 300 s route limit. A very large plan (60 operations) may be slow or hit the
+  output limit; if live testing shows timeouts or truncation, switch to writing one stage per
+  call and merging. Failures are stored with a learner-facing message and can be retried.
+- The tutorial page is a read-only list of every step. Step-by-step navigation, completion and
+  resume are Phase 9; visual demonstrations per step are Phase 8.
+- The shortcut checker catches shortcuts written next to a tool's name ("Rectangle Tool (R)").
+  A shortcut mentioned without a tool name next to it ("press R") is not checked; the prompt
+  tells the model not to write tool shortcuts at all, and the app shows them from the
+  knowledge base instead.
+- Tutorial steps reference tools by slug with a foreign key to `illustrator_tools`, so the
+  knowledge base must be loaded (`npm run kb:sync`) before the first tutorial is written, or
+  completing it fails (the job is marked failed, nothing partial is stored).
 - Resume tutorial and PDF export on project cards arrive with Phases 9 and 12.
 - My Projects lists up to 200 projects per view (no pagination yet).
 - Free/Pro limits on projects and uploads are enforced in Phase 13; today the only limit is

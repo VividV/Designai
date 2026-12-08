@@ -13,6 +13,7 @@ import { requireOnboardedUser } from "@/lib/auth/session";
 import { getPlanningService } from "@/lib/planning/supabase-repo";
 import { toolInfoForLearner } from "@/lib/planning/tool-info";
 import { getProject } from "@/lib/projects/queries";
+import { getTutorialService } from "@/lib/tutorials/supabase-repo";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Build plan" };
@@ -27,9 +28,10 @@ async function PlanContent({
   const data = await getProject(projectId);
   if (!data) notFound();
   const service = getPlanningService();
-  const [plan, review] = await Promise.all([
+  const [plan, review, tutorial] = await Promise.all([
     service.getLatestPlan({ userId: user.id, projectId }),
     service.getReview({ userId: user.id, projectId }),
+    getTutorialService().getLatest({ userId: user.id, projectId }),
   ]);
   const tools = toolInfoForLearner({
     os: profile.operating_system,
@@ -55,6 +57,7 @@ async function PlanContent({
         tools={tools}
         partNames={partNamesOf(review?.analysis ?? null)}
         canPlan={review !== null && review.lock !== "outdated"}
+        tutorial={tutorial && { planId: tutorial.planId, status: tutorial.status }}
       />
     </>
   );

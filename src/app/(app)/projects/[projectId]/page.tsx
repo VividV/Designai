@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ClipboardList, Lightbulb, ScanSearch, Upload } from "lucide-react";
+import { ArrowLeft, BookOpen, ClipboardList, Lightbulb, ScanSearch, Upload } from "lucide-react";
 
 import { Container } from "@/components/layout/container";
 import { AssetGallery } from "@/components/projects/asset-gallery";
@@ -17,6 +17,7 @@ import { requireOnboardedUser } from "@/lib/auth/session";
 import { MAX_ASSETS_PER_PROJECT } from "@/lib/projects/asset-service";
 import { getProject, listCollections } from "@/lib/projects/queries";
 import { routes } from "@/lib/routes";
+import { getTutorialService } from "@/lib/tutorials/supabase-repo";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -26,9 +27,13 @@ async function ProjectContent({
   params: PageProps<"/projects/[projectId]">["params"];
 }) {
   const { projectId } = await params;
-  await requireOnboardedUser(routes.project(projectId));
+  const { user } = await requireOnboardedUser(routes.project(projectId));
   const [data, collections] = await Promise.all([getProject(projectId), listCollections()]);
   if (!data) notFound();
+  const tutorial = ["generating", "ready", "in_progress", "completed"].includes(data.project.status)
+    ? await getTutorialService().getLatest({ userId: user.id, projectId })
+    : null;
+  const writingTutorial = tutorial?.status === "queued" || tutorial?.status === "running";
   const { project, assets } = data;
   const hasPrimary = assets.some((a) => a.kind === "primary");
 
@@ -141,14 +146,47 @@ async function ProjectContent({
                 </>
               ) : project.status === "generating" ? (
                 <>
-                  <p>Your build plan is being made. This usually takes a minute or two.</p>
+                  <p>
+                    {writingTutorial
+                      ? "Your tutorial is being written. This usually takes two or three minutes."
+                      : "Your build plan is being made. This usually takes a minute or two."}
+                  </p>
                   <Button asChild size="sm">
-                    <Link href={routes.projectPlan(project.id)}>View progress</Link>
+                    <Link
+                      href={
+                        writingTutorial
+                          ? routes.projectTutorial(project.id)
+                          : routes.projectPlan(project.id)
+                      }
+                    >
+                      View progress
+                    </Link>
                   </Button>
+                </>
+              ) : tutorial?.status === "succeeded" ? (
+                <>
+                  <p>
+                    {tutorial.outdated
+                      ? "Your build plan has changed since your tutorial was written. Write a new one from the plan."
+                      : "Your tutorial is ready. Open Illustrator and follow it step by step."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <Link href={routes.projectTutorial(project.id)}>
+                        <BookOpen /> Open tutorial
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={routes.projectPlan(project.id)}>View build plan</Link>
+                    </Button>
+                  </div>
                 </>
               ) : (
                 <>
-                  <p>Your build plan is ready: the tools you’ll use and the order to build in.</p>
+                  <p>
+                    Your build plan is ready: the tools you’ll use and the order to build in. Check
+                    it, then we’ll write your tutorial.
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild size="sm">
                       <Link href={routes.projectPlan(project.id)}>

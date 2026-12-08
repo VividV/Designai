@@ -192,7 +192,7 @@ export function createAnalysisService(deps: {
       if (project.status === "generating") {
         throw new AnalysisError(
           "conflict",
-          "Your build plan is being made. You can re-analyse when it’s done.",
+          "Your build plan or tutorial is being made. You can re-analyse when it’s done.",
           409,
         );
       }

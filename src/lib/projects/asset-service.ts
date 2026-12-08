@@ -79,7 +79,7 @@ export function createAssetService(deps: { repo: AssetRepository; storage: Objec
         "busy",
         project.status === "analysing"
           ? "Your design is being analysed. Please wait for it to finish before changing images."
-          : "Your build plan is being made. Please wait for it to finish before changing images.",
+          : "Your build plan or tutorial is being made. Please wait for it to finish before changing images.",
         409,
       );
     }

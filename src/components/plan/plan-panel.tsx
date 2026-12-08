@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ClipboardCheck, Loader2, Pencil, RefreshCw } from "lucide-react";
+import { AlertCircle, BookOpen, ClipboardCheck, Loader2, Pencil, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { MockNotice } from "@/components/analysis/mock-notice";
@@ -14,6 +14,7 @@ import {
   useElapsedSeconds,
 } from "@/components/jobs/job-client";
 import { PlanResult } from "@/components/plan/plan-result";
+import { BuildTutorialButton } from "@/components/tutorial/tutorial-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { ToolInfo } from "@/lib/planning/tool-info";
@@ -31,6 +32,7 @@ export function PlanPanel({
   tools,
   partNames,
   canPlan,
+  tutorial,
 }: {
   projectId: string;
   initial: PlanDTO | null;
@@ -38,6 +40,8 @@ export function PlanPanel({
   partNames: Record<string, string>;
   /** A successful, current analysis exists to plan from. */
   canPlan: boolean;
+  /** The latest tutorial, if any: which plan it came from and how it's doing. */
+  tutorial: { planId: string | null; status: string } | null;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState(initial);
@@ -156,6 +160,11 @@ export function PlanPanel({
     );
   }
 
+  const canWriteTutorial = !!plan.result && !plan.outdated;
+  // A tutorial from this plan that's done or being written; failed ones can be retried here.
+  const hasTutorial =
+    tutorial?.planId === plan.id && (tutorial.status === "succeeded" || isActiveJob(tutorial));
+
   return (
     <div className="grid gap-6">
       {plan.isMock && <MockNotice kind="plan" />}
@@ -181,11 +190,24 @@ export function PlanPanel({
         </Alert>
       )}
       <div className="flex flex-wrap items-center gap-3 border-t pt-6">
+        {hasTutorial ? (
+          <Button asChild size="lg">
+            <Link href={routes.projectTutorial(projectId)}>
+              <BookOpen /> {isActiveJob(tutorial) ? "View tutorial progress" : "Open my tutorial"}
+            </Link>
+          </Button>
+        ) : (
+          canWriteTutorial && <BuildTutorialButton projectId={projectId} />
+        )}
         {editLink}
         <p className="basis-full text-xs text-muted-foreground">
           Plan {plan.version}
-          {plan.isMock ? " · mock data" : ""}. Your step-by-step tutorial will be written from this
-          plan — that’s the next part of DesignTutor we’re building.
+          {plan.isMock ? " · mock data" : ""}.{" "}
+          {hasTutorial
+            ? "Your tutorial was written from this plan."
+            : canWriteTutorial
+              ? "Happy with the plan? We’ll turn it into clear steps you can follow in Illustrator."
+              : ""}
         </p>
       </div>
     </div>

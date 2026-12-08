@@ -171,6 +171,11 @@ export type TutorialRow = {
   user_id: Uuid;
   analysis_id: Uuid | null;
   plan_id: Uuid | null;
+  version: number;
+  started_at: Timestamp | null;
+  completed_at: Timestamp | null;
+  overview: Json | null;
+  learner: Json | null;
   status: GenerationStatus;
   title: string | null;
   summary: string | null;
@@ -323,7 +328,12 @@ export type Database = {
       usage_records: Table<UsageRecordRow, "user_id" | "kind">;
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      complete_tutorial: {
+        Args: { p_tutorial_id: Uuid; p_tutorial: Json; p_steps: Json };
+        Returns: undefined;
+      };
+    };
     Enums: {
       skill_level: SkillLevel;
       operating_system: OperatingSystem;
