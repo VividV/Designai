@@ -17,6 +17,7 @@ const { mockTutorial } = await import("@/lib/tutorials/providers/mock");
 const { sampleModelOutput } = await import("../fixtures/memory-analysis-deps");
 const { sampleModelPlan } = await import("../fixtures/memory-planning-deps");
 const { sampleModelTutorial } = await import("../fixtures/memory-tutorial-deps");
+const { composeStepVisuals } = await import("@/lib/visuals/compose");
 type TutorialDTO = import("@/lib/tutorials/types").TutorialDTO;
 
 const PROJECT = "33333333-3333-4333-8333-333333333333";
@@ -93,6 +94,17 @@ describe("TutorialPanel", () => {
     // The instruction that switches tool shows that tool too.
     expect(within(step2).getByRole("link", { name: /fill and stroke/i })).toBeInTheDocument();
     expect(screen.queryByTestId("mock-notice")).not.toBeInTheDocument();
+  });
+
+  it("shows each step's diagram instead of repeating the tool's location", () => {
+    const base = dto();
+    const visuals = composeStepVisuals({ steps: base.steps!, plan, analysis, learner });
+    renderPanel({ ...base, steps: base.steps!.map((s, i) => ({ ...s, visual: visuals[i] })) });
+    const step2 = screen.getByRole("listitem", { name: /add the navy square/i });
+    expect(
+      within(step2).getByRole("figure", { name: /add the navy square: diagram/i }),
+    ).toBeInTheDocument();
+    expect(within(step2).getAllByText(/toolbar/i)).toHaveLength(1); // only in the tool card
   });
 
   it("labels mock tutorials and flags outdated ones", () => {

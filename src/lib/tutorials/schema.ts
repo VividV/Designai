@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 
+import { stepVisualSchema } from "@/lib/visuals/schema";
+
 import { DIFFICULTY_LEVELS } from "@/lib/analysis/schema";
 
 export const TUTORIAL_SCHEMA_VERSION = 1;
@@ -102,6 +104,8 @@ export const tutorialStepSchema = z.object({
   toolSlug: slug,
   toolName: text(80),
   content: stepContentSchema,
+  /** Diagram frames for the step (Phase 8); missing on older tutorials. */
+  visual: stepVisualSchema.nullable().optional(),
 });
 export type TutorialStep = z.infer<typeof tutorialStepSchema>;
 

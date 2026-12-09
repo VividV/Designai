@@ -141,7 +141,7 @@ export async function memoryTutorialDeps(opts: { plan?: boolean } = {}) {
           tool_slug: s.toolSlug,
           tool_name: s.toolName,
           content: structuredClone(s.content),
-          visual: null,
+          visual: structuredClone(s.visual ?? null),
           created_at: tick(),
         });
       }

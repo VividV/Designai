@@ -14,7 +14,7 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | 5   | AI image analysis                | ✅     | Provider abstraction (live Claude + labelled mock), analysis + component identification services, zod schemas with confidence/uncertainty, job table + status polling, usage/cost tracking                    |
 | 6   | Construction planning            | ✅     | Planning + tool-selection services, analysis confirmation & correction screen                                                                                                                                 |
 | 7   | Tutorial generation & validation | ✅     | Tutorial generator, validator (schema + knowledge-base cross-check), safe retries, persisted `tutorials` / `tutorial_steps`                                                                                   |
-| 8   | Visual demonstration engine      | ⬜     | Deterministic SVG renderer from a typed diagram DSL: annotated tool, before/after, sequential frames; viewer component                                                                                        |
+| 8   | Visual demonstration engine      | ✅     | Deterministic SVG renderer from a typed diagram DSL: annotated tool, before/after, sequential frames; viewer component                                                                                        |
 | 9   | Tutorial workspace               | ⬜     | 3-pane desktop layout, mobile tabs, step navigation, completion, resume                                                                                                                                       |
 | 10  | Contextual AI tutor              | ⬜     | Context assembly (design, tutorial, step, skill, version, history), streaming chat, conversation persistence                                                                                                  |
 | 11  | Screenshot feedback              | ⬜     | Progress upload, comparison against expected result, structured feedback                                                                                                                                      |
@@ -26,7 +26,7 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 
 | Screen                | Phase | Screen                      | Phase    |
 | --------------------- | ----- | --------------------------- | -------- |
-| Landing               | 1 ✅  | Visual demonstration viewer | 8        |
+| Landing               | 1 ✅  | Visual demonstration viewer | 8 ✅     |
 | Registration / Login  | 2 ✅  | Contextual AI tutor         | 10       |
 | Onboarding            | 2 ✅  | Screenshot feedback         | 11       |
 | Dashboard             | 3 ✅  | Tutorial completion         | 12       |
@@ -36,7 +36,7 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
 | Tutorial workspace    | 9     | Subscription & billing      | 13       |
 | Usage limit & upgrade | 13    | Tutorial (read-only view)   | 7 ✅     |
 
-## Known gaps after Phase 7
+## Known gaps after Phase 8
 
 - **No live Supabase project yet.** Upload processing is tested end to end against in-memory
   storage, and under a production build; the database rules with `npm run test:db`. The
@@ -66,11 +66,16 @@ The app must build (`npm run build`) and pass `npm run check` at the end of ever
   output limit; if live testing shows timeouts or truncation, switch to writing one stage per
   call and merging. Failures are stored with a learner-facing message and can be retried.
 - The tutorial page is a read-only list of every step. Step-by-step navigation, completion and
-  resume are Phase 9; visual demonstrations per step are Phase 8.
+  resume are Phase 9.
 - The shortcut checker catches shortcuts written next to a tool's name ("Rectangle Tool (R)").
   A shortcut mentioned without a tool name next to it ("press R") is not checked; the prompt
   tells the model not to write tool shortcuts at all, and the app shows them from the
   knowledge base instead.
+- **Diagrams are simplified.** They are drawn from the analysis's part boxes and colours: free-form
+  parts appear as smooth stand-in outlines, repeated parts (count > 1) appear once, and parts the
+  learner added on the review screen (no box) aren't drawn. Click-drag frames are shown for the
+  basic shape tools only; Pen, Shape Builder, Pathfinder and transform steps get the tool card and
+  before/after frames. Tutorials written before Phase 8 have no diagrams until rewritten.
 - Tutorial steps reference tools by slug with a foreign key to `illustrator_tools`, so the
   knowledge base must be loaded (`npm run kb:sync`) before the first tutorial is written, or
   completing it fails (the job is marked failed, nothing partial is stored).

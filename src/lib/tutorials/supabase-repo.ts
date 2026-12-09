@@ -125,6 +125,7 @@ export function supabaseTutorialRepository(): TutorialRepository {
           tool_slug: s.toolSlug,
           tool_name: s.toolName,
           content: s.content,
+          visual: s.visual ?? null,
         })) as unknown as Json,
       });
       if (error) fail("completeTutorial", error.message);

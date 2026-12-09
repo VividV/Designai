@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { ToolChip } from "@/components/plan/plan-result";
+import { DiagramViewer } from "@/components/visuals/diagram-viewer";
 import type { ToolInfo } from "@/lib/planning/tool-info";
 import type { TutorialOverview, TutorialStep } from "@/lib/tutorials/schema";
 
@@ -64,6 +65,8 @@ export function TutorialStepCard({
 }) {
   const { content } = step;
   const main = tools[step.toolSlug];
+  // The diagram's first picture shows where to find the tool; don't repeat it.
+  const hasToolFrame = !!step.visual?.frames.some((f) => f.scene.type === "tool");
   const parts = content.componentIds.map((id) => partNames[id]).filter(Boolean);
   return (
     <li
@@ -96,13 +99,15 @@ export function TutorialStepCard({
             <span className="font-medium">Tool:</span>
             <ToolChip slug={step.toolSlug} tools={tools} />
           </div>
-          {main && (
+          {main && !hasToolFrame && (
             <p className="flex gap-1.5 text-xs text-muted-foreground">
               <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>{main.location}</span>
             </p>
           )}
         </div>
+
+        {step.visual && <DiagramViewer visual={step.visual} title={step.title} />}
 
         <ol className="grid list-decimal gap-2 pl-5 text-sm marker:font-semibold marker:text-muted-foreground">
           {content.instructions.map((ins, i) => (

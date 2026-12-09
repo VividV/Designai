@@ -19,6 +19,9 @@ import type {
   UsageRecordRow,
 } from "@/lib/supabase/database.types";
 
+import { composeStepVisuals } from "@/lib/visuals/compose";
+import { readStepVisual } from "@/lib/visuals/schema";
+
 import type { TutorialProvider } from "./providers/types";
 import {
   TUTORIAL_SCHEMA_VERSION,
@@ -113,6 +116,7 @@ function toSteps(rows: TutorialStepRow[]): TutorialStep[] | null {
       toolSlug: r.tool_slug,
       toolName: r.tool_name,
       content: content.data,
+      visual: readStepVisual(r.visual),
     });
   }
   return steps;
@@ -391,6 +395,23 @@ export function createTutorialService(deps: {
               error instanceof TutorialValidationError ? error.issues.slice(0, 12) : undefined;
             log(`attempt ${attempts} was rejected; retrying`, error);
           }
+        }
+
+        // Diagrams are built from the plan and analysis, not by AI; a problem
+        // here leaves a step without a picture rather than failing the job.
+        try {
+          const visuals = composeStepVisuals({
+            steps: tutorial.steps,
+            plan: plan.data,
+            analysis,
+            learner,
+          });
+          tutorial = {
+            ...tutorial,
+            steps: tutorial.steps.map((s, i) => ({ ...s, visual: visuals[i] ?? null })),
+          };
+        } catch (error) {
+          log(`could not draw diagrams for ${row.id}`, error);
         }
 
         await repo.completeTutorial(row.id, tutorial, model);

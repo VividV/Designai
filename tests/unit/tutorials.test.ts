@@ -325,6 +325,15 @@ describe("tutorial service", () => {
     expect(done).toMatchObject({ status: "succeeded", outdated: false, isMock: false });
     expect(done.title).toBe("Make a navy badge");
     expect(done.steps).toHaveLength(2);
+    // Diagrams are drawn from the plan and analysis and stored with each step.
+    expect(done.steps![1]!.visual!.frames.map((f) => f.label)).toEqual([
+      "Find the tool",
+      "Start",
+      "Drag",
+      "Let go",
+      "After",
+    ]);
+    expect(deps.steps[1]!.visual).toEqual(done.steps![1]!.visual);
     expect(done.overview!.toolsUsed).toContain("fill-and-stroke");
     expect(deps.project.status).toBe("ready");
     expect(calls[0]!.image).not.toBeNull();

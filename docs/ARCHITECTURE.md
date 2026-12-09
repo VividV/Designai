@@ -51,8 +51,8 @@ Short ADR-style records. Add a new entry rather than rewriting old ones.
 
 ## ADR-006 Visual teaching: deterministic SVG from a typed diagram spec (Phase 8)
 
-- The AI emits a constrained diagram spec (shapes, anchors, arrows, labels, before/after frames);
-  our renderer turns it into SVG. This keeps visuals accurate, accessible (`<title>`), themeable and
+- _Superseded in part by ADR-015:_ the diagram spec is built by our own code from the analysis
+  and plan rather than emitted by the AI. Our renderer turns it into SVG. This keeps visuals accurate, accessible (`<title>`), themeable and
   cheap, and avoids fabricated "screenshots" of Illustrator.
 
 ## ADR-007 Payments: Paystack, prices in Paystack plans (Phase 13)
@@ -249,3 +249,33 @@ Analysis runs as a row in `design_analyses`, not inside a long request the brows
 - **One call.** The tutorial is written in a single structured-output call (effort medium) to
   fit the 300 s route limit; per-stage generation is the documented fallback if live testing
   shows timeouts or truncation.
+
+## ADR-015 Step diagrams: composed in code, rendered as SVG (Phase 8)
+
+- **No AI in the diagrams.** ADR-006 planned for the model to emit a diagram spec. Everything a
+  diagram needs is already validated data: part boxes and colours from the analysis (as the
+  learner confirmed it), what each step builds from the plan's operations, and tool names,
+  shortcuts, menus and key tips from the knowledge base. `composeStepVisuals` builds the spec
+  deterministically, so a diagram can't show a tool, shortcut or shape that isn't real. It costs
+  no tokens, and it gives the same result every time.
+- **The DSL** (`src/lib/visuals/schema.ts`, versioned) is a list of up to 8 frames. A frame is
+  either a _tool card_ (name, the learner's shortcut, menu path, toolbar nesting, a key tip) or a
+  _canvas_ (artboard aspect ratio, shapes in 0–1 coordinates, annotations: cursor, arrow,
+  keycap, colour swatch, label, highlight). Values are numbers, enums, `#RRGGBB` colours and
+  short text only.
+- **Frames per step:** the tool card; for steps that draw with a basic shape tool, click →
+  drag (dashed preview, Shift keycap when the part is even) → let go (Illustrator's default
+  white fill and black stroke); then before/after, with the step's parts highlighted and colour
+  steps showing the swatch. Parts track a state across steps (absent → drawn → finished), so a
+  part appears in its default style until its colour step, or finished straight away when the
+  plan never recolours it. Setup steps show the artboard size.
+- **Rendering.** `DiagramSvg` is a pure component: it builds every element and path from
+  numbers, React escapes all text, and there are no `href`, `foreignObject` or event attributes.
+  It has `role="img"`, an accessible name and a generated `<desc>`. Theme colours are passed in
+  (CSS tokens by default), so the same renderer can serve PDF export in Phase 12. Accent marks
+  get a white halo so they read on any artwork colour. Every frame carries the line "Simplified
+  diagram … not a screenshot of Illustrator".
+- **Storage.** Diagrams are composed when a tutorial completes and saved in
+  `tutorial_steps.visual` by `complete_tutorial()`, in the same transaction. A problem while
+  composing leaves that step without a picture rather than failing the job; on read, a visual
+  that fails the schema is ignored.

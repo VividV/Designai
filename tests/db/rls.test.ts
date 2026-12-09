@@ -467,7 +467,16 @@ describe.skipIf(!url)("RLS and privileges", () => {
     );
     expect(still.rows[0]).toEqual({ status: "running", n: 0 });
 
-    await complete([step(1, "rectangle"), step(2, null)]);
+    const visual = { schemaVersion: 1, frames: [{ label: "After", caption: "Done.", scene: {} }] };
+    await complete([{ ...step(1, "rectangle"), visual }, step(2, null)]);
+    const visuals = await svc(
+      "select step_number, visual from public.tutorial_steps where tutorial_id = $1 order by step_number",
+      [id],
+    );
+    expect(visuals.rows).toEqual([
+      { step_number: 1, visual },
+      { step_number: 2, visual: null },
+    ]);
     const done = await asAlice(
       `select t.status, t.title, t.estimated_minutes, t.overview, t.model, t.completed_at,
               array_agg(s.step_number order by s.step_number) as steps,
